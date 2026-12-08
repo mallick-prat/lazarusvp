@@ -16,7 +16,13 @@
 <meta property="og:image" content="https://lazarusvp.com/assets/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Lazarus. Ex nihilo. White wordmark on blue marble.">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Lazarus VP">
+<meta name="twitter:description" content="Ex nihilo.">
+<meta name="twitter:image" content="https://lazarusvp.com/assets/og.jpg">
+<meta name="twitter:image:alt" content="Lazarus. Ex nihilo. White wordmark on blue marble.">
+<link rel="canonical" href="https://lazarusvp.com/">
 <link rel="preload" as="image" href="assets/marble.webp">
 <style>
   :root { --ink: #eef2ff; --night: #0b1033; }
@@ -74,13 +80,16 @@
   }
 
   footer {
-    position: fixed; right: 0; bottom: 0;
+    position: fixed; left: 0; right: 0; bottom: 0;
+    display: flex; justify-content: space-between; align-items: baseline;
     padding: 0 clamp(22px, 4vw, 52px) max(24px, env(safe-area-inset-bottom));
     font: 14px/1 "Times New Roman", Times, serif; letter-spacing: .08em;
     font-variant-numeric: tabular-nums; white-space: pre;
     color: rgba(238, 242, 255, .72);
     opacity: 0; animation: fade 2.4s ease 2.6s forwards;
   }
+  footer a { color: inherit; text-decoration: none; border-bottom: 1px solid rgba(238, 242, 255, .28); padding-bottom: 2px; transition: color .4s, border-color .4s; }
+  footer a:hover, footer a:focus-visible { color: #fff; border-color: rgba(255, 255, 255, .8); outline: none; }
   @keyframes fade { to { opacity: 1; } }
 
   @media (prefers-reduced-motion: reduce) {
@@ -97,7 +106,10 @@
 <main>
   <h1><img src="assets/logo.png" width="1336" height="580" alt="Lazarus. Ex nihilo."></h1>
 </main>
-<footer><time id="now"></time></footer>
+<footer>
+  <a href="mailto:contact@lazarusvp.com">Contact</a>
+  <time id="now"></time>
+</footer>
 <script>
 // The visitor's local date and time, to the second: 12/8/2026   13:53:35
 (() => {
