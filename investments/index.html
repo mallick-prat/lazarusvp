@@ -25,26 +25,8 @@
 <link rel="preload" as="image" href="/assets/marble.webp">
 <link rel="stylesheet" href="/assets/site.css">
 <style>
-  .page { position: relative; min-height: 100vh; display: grid; grid-template-rows: auto 1fr; padding: clamp(28px, 6vh, 56px) clamp(22px, 4vw, 52px) 96px; }
-  .home { justify-self: center; display: block; }
-  .home img { display: block; width: clamp(120px, 14vw, 168px); height: auto; opacity: .9; transition: opacity .4s, filter .4s; }
-  .home:hover img, .home:focus-visible img { opacity: 1; filter: drop-shadow(0 0 18px rgba(150, 190, 255, .45)); }
-  .home:focus-visible { outline: none; }
-
-  .list { align-self: center; justify-self: center; text-align: center; margin: 0; padding: 0; list-style: none; }
-  h1 { margin: 0 0 clamp(30px, 6vh, 52px); font-weight: 400; font-style: italic; font-size: 17px; letter-spacing: .06em; color: rgba(238, 242, 255, .62); }
-  .list li + li { margin-top: clamp(22px, 4.6vh, 40px); }
-  .co { display: inline-block; color: #fff; text-decoration: none; }
-  .co b { display: block; font-weight: 400; font-size: clamp(34px, 5vw, 60px); line-height: 1; letter-spacing: .02em; text-shadow: 0 0 30px rgba(150, 190, 255, .3); transition: text-shadow .6s; }
-  .co span { display: inline-block; margin-top: 10px; font-size: 14px; letter-spacing: .1em; color: rgba(238, 242, 255, .6); border-bottom: 1px solid rgba(238, 242, 255, .22); padding-bottom: 2px; transition: color .4s, border-color .4s; }
-  .co:hover b, .co:focus-visible b { text-shadow: 0 0 34px rgba(150, 190, 255, .7), 0 0 2px rgba(255, 255, 255, .6); }
-  .co:hover span, .co:focus-visible span { color: #fff; border-color: rgba(255, 255, 255, .8); }
-  .co:focus-visible { outline: none; }
-
-  /* each name resolves out of a blur, one after the other */
-  .rise { opacity: 0; filter: blur(14px); transform: translateY(10px); animation: rise 2.6s cubic-bezier(.2, .7, .1, 1) forwards; }
-  @keyframes rise { to { opacity: 1; filter: blur(0); transform: none; } }
-  @media (prefers-reduced-motion: reduce) { .rise { filter: none; transform: none; animation: fade 1s ease forwards; } }
+  ul { margin: 0; padding: clamp(28px, 6vh, 56px) clamp(22px, 4vw, 52px); list-style: none; font-size: 18px; line-height: 1.9; }
+  ul a { color: var(--ink); text-underline-offset: .18em; text-decoration-thickness: 1px; }
 </style>
 </head>
 <body>
@@ -52,18 +34,12 @@
 <div class="veil" aria-hidden="true"></div>
 <div class="grain" aria-hidden="true"></div>
 
-<div class="page">
-  <a class="home rise" href="/" aria-label="Lazarus VP, home" style="animation-delay:.2s"><img src="/assets/wordmark.png" width="1320" height="381" alt=""></a>
-  <section class="list" aria-labelledby="t">
-    <h1 id="t" class="rise" style="animation-delay:.5s">Investments</h1>
-    <ul class="list">
-      <li class="rise" style="animation-delay:0.90s"><a class="co" href="https://melangelabs.com/" target="_blank" rel="noopener"><b>Melange Labs</b><span>melangelabs.com</span></a></li>
-      <li class="rise" style="animation-delay:1.25s"><a class="co" href="https://freeroll.gg" target="_blank" rel="noopener"><b>Freeroll</b><span>freeroll.gg</span></a></li>
-      <li class="rise" style="animation-delay:1.60s"><a class="co" href="https://www.powertownusa.com/" target="_blank" rel="noopener"><b>Powertown</b><span>powertownusa.com</span></a></li>
-      <li class="rise" style="animation-delay:1.95s"><a class="co" href="https://contestor.gg" target="_blank" rel="noopener"><b>Contestor</b><span>contestor.gg</span></a></li>
-    </ul>
-  </section>
-</div>
+<ul>
+  <li><a href="https://melangelabs.com/">Melange Labs</a></li>
+  <li><a href="https://freeroll.gg">Freeroll</a></li>
+  <li><a href="https://www.powertownusa.com/">Powertown</a></li>
+  <li><a href="https://contestor.gg">Contestor</a></li>
+</ul>
 
 <footer>
   <a href="mailto:contact@lazarusvp.com">Contact</a>
