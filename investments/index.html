@@ -25,7 +25,8 @@
 <link rel="preload" as="image" href="/assets/marble.webp">
 <link rel="stylesheet" href="/assets/site.css">
 <style>
-  ul { margin: 0; padding: clamp(28px, 6vh, 56px) clamp(22px, 4vw, 52px); list-style: none; font-size: 18px; line-height: 1.9; }
+  /* positioned so it sits above the fixed marble canvas, veil and grain */
+  ul { position: relative; z-index: 1; margin: 0; padding: clamp(28px, 6vh, 56px) clamp(22px, 4vw, 52px); list-style: none; font-size: 18px; line-height: 1.9; }
   ul a { color: var(--ink); text-underline-offset: .18em; text-decoration-thickness: 1px; }
 </style>
 </head>
