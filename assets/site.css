@@ -1,0 +1,58 @@
+/* Shared by every page: the marble, its veil and grain, and the footer (Contact, clock). */
+:root { --ink: #eef2ff; --night: #0b1033; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  min-height: 100vh;
+  background: var(--night);
+  color: var(--ink);
+  font-family: "Times New Roman", Times, serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+/* the still marble, fixed so it stays put while a page scrolls; the canvas covers it when WebGL works */
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--night) url(/assets/marble.webp) center / cover no-repeat; }
+
+canvas#flow { position: fixed; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 1.8s ease; }
+canvas#flow.on { opacity: 1; }
+
+/* darkens the middle so type reads, and the edges for depth */
+.veil {
+  position: fixed; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 58% 42% at 50% 50%, rgba(5, 8, 30, .58), rgba(5, 8, 30, 0) 72%),
+    radial-gradient(ellipse 125% 95% at 50% 50%, rgba(3, 5, 20, 0) 52%, rgba(3, 5, 20, .72) 100%);
+}
+
+/* film grain */
+.grain {
+  position: fixed; inset: -50%; pointer-events: none; opacity: .1; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: grain 1.2s steps(6) infinite;
+}
+@keyframes grain {
+  0% { transform: translate(0, 0); }
+  20% { transform: translate(-6%, 4%); }
+  40% { transform: translate(5%, -7%); }
+  60% { transform: translate(-3%, 8%); }
+  80% { transform: translate(7%, 2%); }
+  100% { transform: translate(0, 0); }
+}
+
+footer {
+  position: fixed; left: 0; right: 0; bottom: 0;
+  display: flex; justify-content: space-between; align-items: baseline;
+  padding: 0 clamp(22px, 4vw, 52px) max(24px, env(safe-area-inset-bottom));
+  font: 14px/1 "Times New Roman", Times, serif; letter-spacing: .08em;
+  font-variant-numeric: tabular-nums; white-space: pre;
+  color: rgba(238, 242, 255, .72);
+  opacity: 0; animation: fade 2.4s ease 2.6s forwards;
+}
+footer a { color: inherit; text-decoration: none; border-bottom: 1px solid rgba(238, 242, 255, .28); padding-bottom: 2px; transition: color .4s, border-color .4s; }
+footer a:hover, footer a:focus-visible { color: #fff; border-color: rgba(255, 255, 255, .8); outline: none; }
+@keyframes fade { to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .grain { animation: none; }
+  footer { animation-delay: .6s; }
+}
