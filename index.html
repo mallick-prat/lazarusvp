@@ -27,7 +27,16 @@
 <link rel="stylesheet" href="/assets/site.css">
 <style>
   main { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; }
-  h1 { margin: 0; }
+  h1 { margin: 0; position: relative; }
+  /* "ex nihilo." in the logo links to /investments/. The box covers the tagline, which sits at
+     x 501 to 819 and y 484 to 548 in the 1336 x 580 logo; the underline shows only on hover. */
+  .exnihilo { position: absolute; left: 36.68%; top: 81.03%; width: 25.45%; height: 17.24%; pointer-events: auto; outline: none; }
+  .exnihilo::after {
+    content: ""; position: absolute; left: 3.24%; right: 3.24%; top: 87%; height: 1px;
+    background: rgba(255, 255, 255, .85); box-shadow: 0 0 10px rgba(150, 190, 255, .55);
+    opacity: 0; transition: opacity .4s ease;
+  }
+  .exnihilo:hover::after, .exnihilo:focus-visible::after { opacity: 1; }
   h1 img {
     display: block; width: min(70vw, 540px); height: auto;
     opacity: 0; transform: scale(1.05);
@@ -52,7 +61,7 @@
 <div class="veil" aria-hidden="true"></div>
 <div class="grain" aria-hidden="true"></div>
 <main>
-  <h1><img src="/assets/logo.png" width="1336" height="580" alt="Lazarus. Ex nihilo."></h1>
+  <h1><img src="/assets/logo.png" width="1336" height="580" alt="Lazarus. Ex nihilo."><a class="exnihilo" href="/investments/" aria-label="Investments"></a></h1>
 </main>
 
 <footer>
