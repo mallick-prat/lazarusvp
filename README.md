@@ -1,6 +1,6 @@
-# lazarusvp
+# Lazarus Fund
 
-Static site for lazarusvp.com, served by GitHub Pages from `main`. No build step: merging to `main` deploys.
+Static site for Lazarus Fund at lazarusvp.com, served by GitHub Pages from `main`. No build step: merging to `main` deploys.
 
 ## Pages
 
