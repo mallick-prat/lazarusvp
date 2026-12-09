@@ -11,7 +11,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Lazarus Fund">
 <meta property="og:title" content="Investments · Lazarus Fund">
-<meta property="og:description" content="Melange Labs. Freeroll. Powertown. Contestor. MARCOM. Voyage.">
+<meta property="og:description" content="Melange Labs. Freeroll. Powertown. Contestor. MARCOM. Voyage. intelligence.ai.">
 <meta property="og:url" content="https://lazarusvp.com/investments/">
 <meta property="og:image" content="https://lazarusvp.com/assets/og.jpg">
 <meta property="og:image:width" content="1200">
@@ -19,45 +19,36 @@
 <meta property="og:image:alt" content="Lazarus. Ex nihilo. White wordmark on blue marble.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Investments · Lazarus Fund">
-<meta name="twitter:description" content="Melange Labs. Freeroll. Powertown. Contestor. MARCOM. Voyage.">
+<meta name="twitter:description" content="Melange Labs. Freeroll. Powertown. Contestor. MARCOM. Voyage. intelligence.ai.">
 <meta name="twitter:image" content="https://lazarusvp.com/assets/og.jpg">
 <link rel="canonical" href="https://lazarusvp.com/investments/">
 <link rel="preload" as="image" href="/assets/marble.webp">
 <link rel="stylesheet" href="/assets/site.css">
 <style>
   .page { position: relative; min-height: 100svh; display: grid; place-items: center; padding: 70px 22px 76px; }
-  .back { position: fixed; z-index: 2; top: max(24px, env(safe-area-inset-top)); left: clamp(22px, 4vw, 52px); color: rgba(238, 242, 255, .78); text-decoration: none; font-size: 25px; line-height: 1; transition: color .3s, text-shadow .3s; }
-  .back:hover, .back:focus-visible { color: #fff; text-shadow: 0 0 18px rgba(150, 190, 255, .7); outline: none; }
+  .back { position: fixed; z-index: 2; top: max(24px, env(safe-area-inset-top)); left: clamp(22px, 4vw, 52px); color: rgba(238, 242, 255, .78); text-decoration: none; font-size: 25px; line-height: 1; }
   .list { position: relative; z-index: 1; text-align: center; margin: 0; padding: 0; list-style: none; }
-  h1 { margin: 0 0 clamp(22px, 4vh, 38px); font-weight: 400; font-style: italic; font-size: 17px; letter-spacing: .08em; color: rgba(238, 242, 255, .68); text-transform: uppercase; }
-  .list li + li { margin-top: clamp(13px, 2.6vh, 23px); }
-  .co { display: inline-block; color: #fff; text-decoration: none; }
-  .co b { display: block; font-weight: 400; font-size: clamp(30px, 4.6vw, 54px); line-height: 1; letter-spacing: .02em; text-shadow: 0 0 30px rgba(150, 190, 255, .3); transition: text-shadow .6s; }
-  .co span { display: inline-block; margin-top: 5px; font-size: 12px; letter-spacing: .1em; color: rgba(238, 242, 255, .62); border-bottom: 1px solid rgba(238, 242, 255, .22); padding-bottom: 1px; transition: color .4s, border-color .4s; }
-  .co:hover b, .co:focus-visible b { text-shadow: 0 0 34px rgba(150, 190, 255, .7), 0 0 2px rgba(255, 255, 255, .6); }
-  .co:hover span, .co:focus-visible span { color: #fff; border-color: rgba(255, 255, 255, .8); }
-  .co:focus-visible { outline: none; }
-  .rise { opacity: 0; filter: blur(14px); transform: translateY(10px); animation: rise 2.6s cubic-bezier(.2, .7, .1, 1) forwards; }
-  @keyframes rise { to { opacity: 1; filter: blur(0); transform: none; } }
-  @media (max-height: 720px) { .list li + li { margin-top: 11px; } h1 { margin-bottom: 18px; } .co b { font-size: clamp(28px, 4vw, 44px); } }
-  @media (prefers-reduced-motion: reduce) { .rise { filter: none; transform: none; animation: none; opacity: 1; } }
+  h1 { margin: 0 0 28px; font-weight: 400; font-style: normal; font-size: clamp(34px, 4vw, 48px); letter-spacing: .12em; color: #eef2ff; text-transform: uppercase; }
+  .list li + li { margin-top: 10px; }
+  .co { display: inline-block; color: #eef2ff; text-decoration: none; font-size: clamp(20px, 2vw, 24px); line-height: 1.25; letter-spacing: .06em; }
 </style>
 </head>
 <body>
 <canvas id="flow" aria-hidden="true"></canvas>
 <div class="veil" aria-hidden="true"></div>
 <div class="grain" aria-hidden="true"></div>
-<a class="back rise" href="/" aria-label="Back to home">←</a>
+<a class="back" href="/" aria-label="Back to home">←</a>
 <main class="page">
   <section class="list" aria-labelledby="t">
-    <h1 id="t" class="rise" style="animation-delay:.2s">Investments</h1>
+    <h1 id="t">Investments</h1>
     <ul class="list">
-      <li class="rise" style="animation-delay:.35s"><a class="co" href="https://melangelabs.com/" target="_blank" rel="noopener"><b>Melange Labs</b><span>melangelabs.com</span></a></li>
-      <li class="rise" style="animation-delay:.50s"><a class="co" href="https://freeroll.gg" target="_blank" rel="noopener"><b>Freeroll</b><span>freeroll.gg</span></a></li>
-      <li class="rise" style="animation-delay:.65s"><a class="co" href="https://www.powertownusa.com/" target="_blank" rel="noopener"><b>Powertown</b><span>powertownusa.com</span></a></li>
-      <li class="rise" style="animation-delay:.80s"><a class="co" href="https://contestor.gg" target="_blank" rel="noopener"><b>Contestor</b><span>contestor.gg</span></a></li>
-      <li class="rise" style="animation-delay:.95s"><span class="co"><b>MARCOM</b></span></li>
-      <li class="rise" style="animation-delay:1.10s"><a class="co" href="https://usevoyage.com" target="_blank" rel="noopener"><b>Voyage</b><span>usevoyage.com</span></a></li>
+      <li><a class="co" href="https://melangelabs.com/" target="_blank" rel="noopener">Melange Labs</a></li>
+      <li><a class="co" href="https://freeroll.gg" target="_blank" rel="noopener">Freeroll</a></li>
+      <li><a class="co" href="https://www.powertownusa.com/" target="_blank" rel="noopener">Powertown</a></li>
+      <li><a class="co" href="https://contestor.gg" target="_blank" rel="noopener">Contestor</a></li>
+      <li><span class="co">MARCOM</span></li>
+      <li><a class="co" href="https://usevoyage.com" target="_blank" rel="noopener">Voyage</a></li>
+      <li><a class="co" href="https://intelligence.ai" target="_blank" rel="noopener">intelligence.ai</a></li>
     </ul>
   </section>
 </main>
