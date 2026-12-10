@@ -474,7 +474,7 @@ function EventCard({ event, api, onSaved }: { event: AdminEvent; api: Api; onSav
                 <div className="ad-rows">
                     {inPerson ? <Switch on={draft.allowCustomPlace} onChange={(v) => set("allowCustomPlace", v)} label="Guests can suggest a place" /> : null}
                     {inPerson ? <Switch on={draft.followPins} onChange={(v) => set("followPins", v)} label="Places follow 📍 events" hint="A 📍 event on your calendar sets the area and places for that time." /> : null}
-                    {inPerson && draft.nearby !== undefined ? <Switch on={draft.nearby} onChange={(v) => set("nearby", v)} label="Hint where I'll be nearby" hint="Guests see the neighborhood of your meeting just before or after a time." /> : null}
+                    {inPerson && draft.nearby !== undefined ? <Switch on={draft.nearby} onChange={(v) => set("nearby", v)} label="Stay within 15 minutes of your next thing" hint="Reads the addresses on your meetings before and after each time. Guests see the neighborhood, never the address, and can only pick a spot within about 15 minutes of both. Times you couldn't make in 15 minutes each way are hidden." /> : null}
                     {event.location !== "phone" ? <Switch on={draft.askPhone} onChange={(v) => set("askPhone", v)} label="Ask for phone" /> : null}
                 </div>
             </section>
