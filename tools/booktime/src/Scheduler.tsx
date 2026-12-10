@@ -19,6 +19,8 @@ interface JointSchedulerProps {
     accent: string
     /** Where place searches lean, and where area names are looked up. Defaults to Cambridge. */
     center?: LatLon
+    /** Sister pages to switch between, like Coffee and Zoom. The one this page is on is current. */
+    switchTo?: { label: string; href: string; current: boolean }[]
     style?: CSSProperties
 }
 
@@ -1090,7 +1092,7 @@ const RESCHEDULE_RE = /^[0-9a-f-]{36}\.[A-Za-z0-9_-]{22}$/i
  * @framerSupportedLayoutHeight auto
  */
 export default function JointScheduler(props: JointSchedulerProps) {
-    const { apiURL, title, hosts, contactEmail, accent, center } = props
+    const { apiURL, title, hosts, contactEmail, accent, center, switchTo } = props
     // /booktime/<name> pages book that person; /booktime books the endpoint in apiURL.
     const [endpoint, setEndpoint] = useState(apiURL)
     const apiBase = apiURL.replace(/\/[^/?]+(\?.*)?$/, "")
@@ -1657,6 +1659,10 @@ export default function JointScheduler(props: JointSchedulerProps) {
 .xfs-seg{display:inline-flex;border:1px solid ${FIELD};border-radius:999px;overflow:hidden}
 .xfs-seg button{height:30px;padding:0 12px;border:none;background:rgba(255,255,255,.035);font:500 13px ${SANS};color:${MUTE};cursor:pointer}
 .xfs-seg button[aria-pressed="true"]{background:${INK};color:${ON}}
+.xfs-seg a{display:inline-flex;align-items:center;height:30px;padding:0 13px;background:rgba(255,255,255,.035);font:500 13px ${SANS};color:${MUTE};text-decoration:none}
+.xfs-seg a:hover{color:${INK};background:rgba(255,255,255,.07)}
+.xfs-seg a[aria-current="page"]{background:${INK};color:${ON};cursor:default}
+.xfs-seg a:focus-visible{outline:2px solid ${accent};outline-offset:-2px}
 .xfs-tzbtn{display:flex;align-items:center;gap:10px;height:48px;padding:0 12px 0 14px;text-align:left;cursor:pointer}
 .xfs-tzbtn[aria-expanded="true"]{border-color:${accent};box-shadow:0 0 0 3px rgba(214,224,255,0.19)}
 .xfs-tzval{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;white-space:nowrap;overflow:hidden}
@@ -1704,7 +1710,7 @@ export default function JointScheduler(props: JointSchedulerProps) {
 .xfs-day.on:active{transform:scale(.92)}
 .xfs-day.sel{animation:xfs-sel .22s cubic-bezier(.3,1.4,.5,1)}
 @keyframes xfs-sel{from{transform:scale(.86)}to{transform:none}}
-.xfs-time,.xfs-pill,.xfs-icon-btn,.xfs-seg button{transition-property:background-color,border-color,box-shadow,color,opacity,transform;transition-duration:.14s;transition-timing-function:ease-out}
+.xfs-time,.xfs-pill,.xfs-icon-btn,.xfs-seg button,.xfs-seg a{transition-property:background-color,border-color,box-shadow,color,opacity,transform;transition-duration:.14s;transition-timing-function:ease-out}
 .xfs-time:active,.xfs-pill:active:not(:disabled),.xfs-icon-btn:active:not(:disabled){transform:scale(.97)}
 .xfs-picked-time{animation:xfs-fade .16s ease-out backwards}
 .xfs-next{animation:xfs-next .22s cubic-bezier(.2,.8,.2,1) backwards;transition:filter .14s,transform .12s}
@@ -1743,6 +1749,19 @@ export default function JointScheduler(props: JointSchedulerProps) {
         <div style={{ display: "flex", gap: 12, alignItems: "flex-start", marginTop: 14 }}>
             <Icon name={icon} />
             <div style={{ fontSize: 15, color: BODY, lineHeight: 1.45 }}>{children}</div>
+        </div>
+    )
+    // Coffee or Zoom: links to the sister page, styled like the length switch. Test mode carries over.
+    const switcher = (pages: { label: string; href: string; current: boolean }[]) => (
+        <div style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 14 }}>
+            <Icon name={event.location === "in_person" ? "location" : event.location === "phone" ? "phone" : "video"} />
+            <nav className="xfs-seg" aria-label="Meeting type">
+                {pages.map((p) => (
+                    <a key={p.href} href={p.current ? undefined : p.href + (testMode ? "?xfs_test=1" : "")} aria-current={p.current ? "page" : undefined}>
+                        {p.label}
+                    </a>
+                ))}
+            </nav>
         </div>
     )
     const picked = pick
@@ -2254,7 +2273,9 @@ export default function JointScheduler(props: JointSchedulerProps) {
                     )}
                     {mode === "profile"
                         ? null
-                        : event.location === "in_person"
+                        : switchTo && switchTo.length > 1 && step === "pick" && !moving
+                          ? switcher(switchTo)
+                          : event.location === "in_person"
                           ? row("location", moving?.location || (step !== "pick" && form.location ? form.location : "In person"))
                           : event.location === "phone"
                             ? row("phone", "Phone call")
