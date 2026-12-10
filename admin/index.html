@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Admin · Lazarus Fund</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0b1033">
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<link rel="preload" as="image" href="/assets/marble.webp">
+<link rel="preconnect" href="https://xfund-pipeline.vercel.app" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500&display=swap">
+<link rel="stylesheet" href="/assets/site.css">
+<style>
+  /* Same glass as the booking card (tools/booktime/src/Scheduler.tsx). */
+  :root {
+    --sans: "Hanken Grotesk", "Helvetica Neue", Arial, sans-serif;
+    --body: rgba(238, 242, 255, .84);
+    --mute: rgba(238, 242, 255, .62);
+    --faint: rgba(238, 242, 255, .3);
+    --line: rgba(238, 242, 255, .14);
+    --field: rgba(238, 242, 255, .26);
+    --ice: #e3e9ff;
+    --on: #0b1033;
+    --err: #ffb4b4;
+  }
+  .page { position: relative; z-index: 1; min-height: 100svh; display: grid; place-items: center; padding: 64px clamp(14px, 4vw, 40px) 96px; }
+  #admin { width: 100%; max-width: 780px; font-family: var(--sans); color: var(--ink); color-scheme: dark; font-size: 16px; line-height: 1.45; }
+  #admin h1, #admin h2, #admin h3, #admin p { margin: 0; }
+  #admin button, #admin input, #admin select, #admin textarea { font-family: var(--sans); }
+  noscript { display: block; text-align: center; font-size: 18px; }
+
+  .ad-card {
+    position: relative; margin: 0 0 18px; padding: 26px clamp(18px, 4vw, 30px);
+    border: 1px solid var(--line); border-radius: 18px;
+    background: rgba(9, 13, 44, .42);
+    -webkit-backdrop-filter: blur(24px) saturate(140%); backdrop-filter: blur(24px) saturate(140%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 30px 90px rgba(2, 4, 18, .5);
+  }
+  .ad-card h2 { font: 500 21px/1.25 var(--sans); }
+  .ad-sub { margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--line); }
+  .ad-sub h3 { font: 500 16px/1.3 var(--sans); margin-bottom: 14px; color: var(--ink); }
+
+  .ad-signin { width: min(380px, 100%); margin: 0 auto; display: grid; gap: 16px; }
+  .ad-signin h1 { font: 400 26px/1.2 var(--sans); margin-bottom: 4px; }
+  .ad-signin .ad-err:empty { display: none; }
+
+  .ad-wrap { width: 100%; }
+  .ad-top { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 0 4px 18px; }
+  .ad-top h1 { font: 400 28px/1.2 var(--sans); }
+  .ad-loading { display: grid; gap: 10px; justify-items: start; }
+
+  .ad-event-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+  .ad-url { display: inline-block; margin-top: 4px; font-size: 14px; color: var(--mute); text-decoration: none; border-bottom: 1px solid transparent; transition: color .2s, border-color .2s; }
+  .ad-url:hover, .ad-url:focus-visible { color: var(--ink); border-color: var(--field); outline: none; }
+
+  .ad-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 18px 22px; align-items: start; }
+  .ad-grid.four { grid-template-columns: repeat(auto-fit, minmax(124px, 1fr)); gap: 16px; margin-top: 16px; }
+  .ad-field { display: grid; gap: 7px; min-width: 0; }
+  .ad-label { font-size: 14px; color: var(--mute); }
+  .ad-hint { font-size: 14px; color: var(--mute); }
+  .ad-note { color: var(--body); font-size: 15px; }
+  .ad-err { color: var(--err); font-size: 14px; }
+  .ad-form-err { margin-top: 20px; display: grid; gap: 4px; }
+
+  .ad-input {
+    width: 100%; min-height: 44px; padding: 10px 13px; box-sizing: border-box;
+    border: 1px solid var(--field); border-radius: 8px; background: rgba(255, 255, 255, .035);
+    font-size: 16px; color: var(--ink); outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  .ad-input:focus { border-color: var(--ice); box-shadow: 0 0 0 3px rgba(214, 224, 255, .19); }
+  .ad-select {
+    appearance: none; -webkit-appearance: none; padding-right: 34px; cursor: pointer;
+    background: rgba(255, 255, 255, .035) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23eef2ff' stroke-opacity='.62' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 13px center;
+  }
+  .ad-select option { background: #0f1440; color: var(--ink); }
+  .ad-area { resize: vertical; min-height: 96px; line-height: 1.5; }
+  .ad-date { width: auto; min-width: 150px; }
+  .ad-date::-webkit-calendar-picker-indicator { filter: invert(1); opacity: .6; cursor: pointer; }
+  .ad-inline { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+  .ad-inline .ad-select { width: auto; min-width: 120px; }
+  .ad-dates { margin: 4px 0 2px; }
+
+  .ad-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ad-chip {
+    height: 34px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--field);
+    background: rgba(255, 255, 255, .035); color: var(--mute); font-size: 14px; font-weight: 500; cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+  .ad-chip:hover { border-color: var(--ice); color: var(--ink); }
+  .ad-chip.on { background: var(--ice); border-color: var(--ice); color: var(--on); }
+
+  .ad-switch {
+    position: relative; flex-shrink: 0; width: 40px; height: 24px; padding: 0; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--field); background: rgba(255, 255, 255, .06); transition: background .2s, border-color .2s;
+  }
+  .ad-switch > span { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--mute); transition: transform .2s ease, background .2s; }
+  .ad-switch.on { background: var(--ice); border-color: var(--ice); }
+  .ad-switch.on > span { transform: translateX(16px); background: var(--on); }
+  .ad-switch.sm { width: 34px; height: 20px; }
+  .ad-switch.sm > span { width: 12px; height: 12px; }
+  .ad-switch.sm.on > span { transform: translateX(14px); }
+  .ad-switch:focus-visible, .ad-onoff:focus-visible, .ad-chip:focus-visible, .ad-pill:focus-visible, .ad-link:focus-visible, .ad-x:focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }
+
+  .ad-onoff { display: inline-flex; align-items: center; gap: 10px; padding: 0; border: none; background: none; color: var(--body); font-size: 15px; cursor: pointer; border-radius: 999px; }
+  .ad-onoff .ad-switch { pointer-events: none; }
+
+  .ad-rows { display: grid; }
+  .ad-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .ad-rows .ad-row:last-child { border-bottom: none; }
+  .ad-sub > .ad-row { border-bottom: none; padding-top: 0; }
+  .ad-row-text { display: grid; gap: 2px; color: var(--body); }
+  .ad-field + .ad-rows { margin-top: 10px; }
+
+  .ad-hours { display: grid; }
+  .ad-day { display: grid; grid-template-columns: 150px 1fr; align-items: start; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .ad-day:last-child { border-bottom: none; }
+  .ad-day-head { display: flex; align-items: center; gap: 12px; min-height: 40px; }
+  .ad-day-name { color: var(--body); }
+  .ad-day:not(.on) .ad-day-name { color: var(--mute); }
+  .ad-closed { align-self: center; color: var(--faint); font-size: 15px; }
+  .ad-ranges { display: grid; gap: 8px; justify-items: start; }
+  .ad-range { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ad-time { width: 128px; min-height: 40px; padding-top: 8px; padding-bottom: 8px; font-size: 15px; }
+  .ad-to { color: var(--mute); font-size: 14px; }
+  .ad-x { width: 32px; height: 32px; border: none; border-radius: 50%; background: none; color: var(--mute); font-size: 20px; line-height: 1; cursor: pointer; transition: background .15s, color .15s; }
+  .ad-x:hover { background: rgba(238, 242, 255, .1); color: var(--ink); }
+
+  .ad-link { padding: 0; border: none; background: none; font-size: 14px; font-weight: 500; color: var(--ice); cursor: pointer; text-decoration: none; border-radius: 4px; }
+  .ad-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .ad-link.quiet { color: var(--mute); font-weight: 400; }
+  .ad-link.quiet:hover { color: var(--ink); }
+  .ad-link:disabled { opacity: .5; cursor: default; }
+
+  .ad-pill {
+    display: inline-flex; align-items: center; justify-content: center; height: 42px; padding: 0 22px; border-radius: 999px;
+    border: 1px solid var(--ice); background: var(--ice); color: var(--on); font-size: 15px; font-weight: 500; cursor: pointer; text-decoration: none; white-space: nowrap;
+    transition: opacity .2s, background .2s, border-color .2s, color .2s;
+  }
+  .ad-pill:disabled { opacity: .35; cursor: default; }
+  .ad-pill.wide { width: 100%; height: 46px; }
+  .ad-pill.ghost { background: transparent; color: var(--body); border-color: var(--field); height: 36px; padding: 0 16px; font-size: 14px; }
+  .ad-pill.ghost:hover:not(:disabled) { border-color: var(--ink); color: var(--ink); }
+  .ad-pill.ghost.danger { color: var(--err); border-color: rgba(255, 180, 180, .5); }
+  .ad-pill.ghost.danger:hover:not(:disabled) { border-color: var(--err); color: var(--err); background: rgba(255, 180, 180, .08); }
+
+  .ad-save { display: flex; align-items: center; justify-content: flex-end; gap: 18px; margin-top: 24px; }
+  .ad-saved { margin-right: auto; color: var(--mute); font-size: 14px; opacity: 0; transition: opacity .5s ease; }
+  .ad-saved.on { opacity: 1; }
+
+  .ad-cal h2 { margin-bottom: 10px; }
+  .ad-cal-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; color: var(--body); }
+  .ad-cal-row b { font-weight: 500; color: var(--ink); }
+
+  .ad-meetings { list-style: none; margin: 14px 0 0; padding: 0; }
+  .ad-meetings li { display: grid; grid-template-columns: 160px minmax(0, 1fr) auto; gap: 6px 18px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
+  .ad-when, .ad-who { display: grid; gap: 2px; min-width: 0; }
+  .ad-who > span { overflow-wrap: anywhere; }
+  .ad-contact a { color: inherit; text-decoration: none; }
+  .ad-contact a:hover { color: var(--ink); }
+  .ad-cancel { display: flex; align-items: center; justify-content: flex-end; gap: 14px; flex-wrap: wrap; }
+  .ad-row-err { grid-column: 1 / -1; }
+  #admin .ad-meetings + .ad-note, .ad-card > .ad-note { margin-top: 10px; }
+
+  @media (max-width: 640px) {
+    .page { padding-top: 40px; }
+    .ad-top h1 { font-size: 24px; }
+    .ad-grid { grid-template-columns: 1fr; }
+    .ad-grid.four { grid-template-columns: 1fr 1fr; gap: 14px; }
+    .ad-day { grid-template-columns: 1fr; gap: 6px; }
+    .ad-day:not(.on) { grid-template-columns: 1fr auto; }
+    .ad-ranges { padding-left: 0; }
+    .ad-range { flex-wrap: nowrap; gap: 6px; }
+    .ad-time { width: 110px; padding-left: 11px; padding-right: 28px; background-position: right 10px center; }
+    .ad-x { width: 28px; }
+    .ad-dates { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 8px 10px; }
+    .ad-dates .ad-date { width: 100%; min-width: 0; }
+    .ad-cal-row { flex-direction: column; align-items: flex-start; }
+    .ad-meetings li { grid-template-columns: 1fr; }
+    .ad-cancel { justify-content: flex-start; }
+    .ad-save { gap: 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ad-switch > span, .ad-saved { transition: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="flow" aria-hidden="true"></canvas>
+<div class="veil" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+<main class="page">
+  <div id="admin" data-api="https://xfund-pipeline.vercel.app/api/lazarus/admin">
+    <noscript>The admin needs JavaScript.</noscript>
+  </div>
+</main>
+<footer>
+  <a href="mailto:contact@lazarusvp.com">Contact</a>
+  <time id="now"></time>
+</footer>
+<script src="/assets/site.js"></script>
+<script type="module" src="/admin/app.js"></script>
+</body>
+</html>
