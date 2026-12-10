@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#0b1033">
 <link rel="icon" type="image/png" href="/assets/favicon.png">
 <link rel="preload" as="image" href="/assets/marble.webp">
-<link rel="preconnect" href="https://xfund-pipeline.vercel.app" crossorigin>
+<link rel="preconnect" href="https://lazarus-booktime.vercel.app" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500&display=swap">
@@ -154,6 +154,8 @@
   .ad-cal h2 { margin-bottom: 10px; }
   .ad-cal-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; color: var(--body); }
   .ad-cal-row b { font-weight: 500; color: var(--ink); }
+  .ad-cal-row + .ad-cal-row { margin-top: 14px; }
+  .ad-cal-actions, .ad-confirm { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 14px; flex-shrink: 0; }
 
   .ad-meetings { list-style: none; margin: 14px 0 0; padding: 0; }
   .ad-meetings li { display: grid; grid-template-columns: 160px minmax(0, 1fr) auto; gap: 6px 18px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
@@ -193,7 +195,7 @@
 <div class="veil" aria-hidden="true"></div>
 <div class="grain" aria-hidden="true"></div>
 <main class="page">
-  <div id="admin" data-api="https://xfund-pipeline.vercel.app/api/lazarus/admin">
+  <div id="admin" data-api="https://lazarus-booktime.vercel.app/api/admin">
     <noscript>The admin needs JavaScript.</noscript>
   </div>
 </main>

@@ -45,19 +45,19 @@ Commit the rebuilt `booktime/app.js`; Pages serves it as is.
 
 ## /admin
 
-Prat signs in with his username and password and edits every booking page whose page is on lazarusvp.com: on or off, title, lengths, hours per weekday, date range, notice, buffers, start times, default places and the place options. It also shows whether his personal calendar is connected, and lists upcoming meetings with a Cancel button (Google emails everyone).
+Prat signs in with his username and password and edits every Lazarus booking page: on or off, title, lengths, hours per weekday, date range, notice, buffers, start times, default places and the place options. It also connects Google (the account the invites come from, plus any calendars whose busy times should also block the pages), holds the Zoom personal meeting link every Zoom invite carries, and lists upcoming meetings with a Cancel button (Google emails everyone).
 
-The page (`admin/app.js`) talks to `xfund-pipeline.vercel.app/api/lazarus/admin`. Only a scrypt hash of the password lives there, in the Vercel env var `LAZARUS_ADMIN_PASSWORD_HASH`; until it is set the admin answers that it is off. Sign-in returns a 12-hour token kept in sessionStorage, so closing the tab signs out. Failed sign-ins are throttled.
+The page (`admin/app.js`) talks to `lazarus-booktime.vercel.app/api/admin` (repo mallick-prat/lazarus-booktime). Only a scrypt hash of the password lives there, in the Vercel env var `ADMIN_PASSWORD_HASH`; until it is set the admin answers that it is off. Sign-in returns a 12-hour token kept in sessionStorage, so closing the tab signs out. Failed sign-ins are throttled.
 
-To set or change the password, from `~/xfund-pipeline`:
+To set or change the password, from `~/lazarus-booktime`:
 
 ```
-node scripts/lazarus-admin-hash.mjs | vercel env add LAZARUS_ADMIN_PASSWORD_HASH production
+node scripts/hash-password.mjs | vercel env add ADMIN_PASSWORD_HASH production --sensitive --force
 ```
 
 then redeploy. A new password signs out every open session.
 
-A new booking page still needs a folder here (like `booktime/irl-nyc/`), so it takes a small PR. Its source is `tools/booktime/src/admin.tsx`:
+A new booking page still needs a folder here (like `booktime/nyc/`) and an event in the API, so it takes a small PR in each. The admin's source is `tools/booktime/src/admin.tsx`:
 
 ```
 cd tools/booktime

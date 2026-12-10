@@ -1,8 +1,9 @@
 import { createRoot } from "react-dom/client"
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react"
 
-// lazarusvp.com/admin: edit the Lazarus booking pages (Coffee, In person NYC).
-// Talks to the Xfund scheduler at data-api (xfund-pipeline.vercel.app/api/lazarus/admin).
+// lazarusvp.com/admin: edit the Lazarus booking pages (Coffee, Zoom, In person NYC), connect
+// Google, and set the Zoom link. Talks to the Lazarus booking API at data-api
+// (lazarus-booktime.vercel.app/api/admin), which shares nothing with Xfund.
 // The sign-in token lives in sessionStorage, so closing the tab signs out.
 
 type Range = [number, number]
@@ -45,10 +46,25 @@ interface Booking {
     phone: string
 }
 
+interface GoogleAccount {
+    key?: string
+    account: string
+    connectedAt: string
+}
+
+interface GoogleState {
+    configured: boolean
+    primary: GoogleAccount | null
+    checks: GoogleAccount[]
+    connectPrimary: string
+    connectCheck: string
+}
+
 interface AdminState {
     user: string
     events: AdminEvent[]
-    calendar: { personal: string | null; connectUrl: string }
+    google: GoogleState
+    zoomLink: string | null
     bookings: Booking[]
 }
 
@@ -418,7 +434,7 @@ function EventCard({ event, api, onSaved }: { event: AdminEvent; api: Api; onSav
                     <HoursEditor value={draft.hours} onChange={(w) => set("hours", w)} />
                 ) : (
                     <p className="ad-note">
-                        Uses your usual hours from deals.xfund.com.{" "}
+                        Weekdays, 9 am to 6 pm.{" "}
                         <button type="button" className="ad-link" onClick={() => set("hours", { 1: [[540, 1020]], 2: [[540, 1020]], 3: [[540, 1020]], 4: [[540, 1020]], 5: [[540, 1020]] })}>
                             Set hours here
                         </button>
@@ -508,30 +524,147 @@ function EventCard({ event, api, onSaved }: { event: AdminEvent; api: Api; onSav
     )
 }
 
-/* ── Calendar and meetings ────────────────────────────────────────────────── */
+/* ── Google, Zoom, and meetings ───────────────────────────────────────────── */
 
-function CalendarCard({ calendar }: { calendar: AdminState["calendar"] }) {
+function GoogleCard({ google, api, onChanged }: { google: GoogleState; api: Api; onChanged: () => void }) {
+    const [confirming, setConfirming] = useState<string | null>(null)
+    const [busy, setBusy] = useState<string | null>(null)
+    const [error, setError] = useState("")
+
+    const disconnect = async (key: string) => {
+        setBusy(key)
+        setError("")
+        try {
+            const { status, data } = await api<{ ok: boolean; error?: string }>(`/google/${encodeURIComponent(key)}`, { method: "DELETE" })
+            if (status === 200 && data.ok) {
+                setConfirming(null)
+                onChanged()
+            } else setError(data.error ? `${data.error[0].toUpperCase()}${data.error.slice(1)}.` : "That didn't disconnect. Try again.")
+        } catch (err) {
+            if (!(err instanceof Unauthorized)) setError((err as Error).message)
+        } finally {
+            setBusy(null)
+        }
+    }
+
+    const disconnectButton = (key: string, label: string, warning: string) =>
+        confirming === key ? (
+            <span className="ad-confirm">
+                <span className="ad-hint">{warning}</span>
+                <button type="button" className="ad-link quiet" onClick={() => setConfirming(null)} disabled={busy === key}>
+                    Keep
+                </button>
+                <button type="button" className="ad-pill ghost danger" onClick={() => disconnect(key)} disabled={busy === key}>
+                    {busy === key ? "Disconnecting" : "Disconnect"}
+                </button>
+            </span>
+        ) : (
+            <button type="button" className="ad-link quiet" aria-label={label} onClick={() => setConfirming(key)}>
+                Disconnect
+            </button>
+        )
+
+    if (!google.configured) {
+        return (
+            <section className="ad-card ad-cal" aria-labelledby="cal-h">
+                <h2 id="cal-h">Google Calendar</h2>
+                <p className="ad-note">Google isn't set up on the server yet, so the pages show no times.</p>
+            </section>
+        )
+    }
+
     return (
         <section className="ad-card ad-cal" aria-labelledby="cal-h">
-            <h2 id="cal-h">Calendar</h2>
-            {calendar.personal ? (
+            <h2 id="cal-h">Google Calendar</h2>
+            {google.primary ? (
                 <div className="ad-cal-row">
                     <p>
-                        Invites come from <b>{calendar.personal}</b>, and its busy times block the pages.
+                        Invites come from <b>{google.primary.account}</b>, and its busy times block the pages.
                     </p>
-                    <a className="ad-link quiet" href={calendar.connectUrl} target="_blank" rel="noopener">
-                        Reconnect
-                    </a>
+                    <span className="ad-cal-actions">
+                        {confirming !== "primary" ? (
+                            <a className="ad-link quiet" href={google.connectPrimary} target="_blank" rel="noopener">
+                                Reconnect
+                            </a>
+                        ) : null}
+                        {disconnectButton("primary", `Disconnect ${google.primary.account}`, "The pages will show no times.")}
+                    </span>
                 </div>
             ) : (
                 <div className="ad-cal-row">
-                    <p>Your personal calendar isn't connected, so the pages show no times.</p>
-                    <a className="ad-pill" href={calendar.connectUrl} target="_blank" rel="noopener">
-                        Connect
+                    <p>No calendar is connected, so the pages show no times. Connect the account the invites should come from.</p>
+                    <a className="ad-pill" href={google.connectPrimary} target="_blank" rel="noopener">
+                        Connect Google
                     </a>
                 </div>
             )}
+            {google.checks.map((c) => (
+                <div className="ad-cal-row" key={c.key}>
+                    <p>
+                        Busy times on <b>{c.account}</b> also block the pages.
+                    </p>
+                    {disconnectButton(c.key ?? "", `Stop checking ${c.account}`, "Its busy times will stop blocking the pages.")}
+                </div>
+            ))}
+            {google.primary ? (
+                <div className="ad-cal-row">
+                    <p className="ad-hint">Another calendar, like a work account, can block times too.</p>
+                    <a className="ad-pill ghost" href={google.connectCheck} target="_blank" rel="noopener">
+                        Also check a calendar
+                    </a>
+                </div>
+            ) : null}
+            {error ? (
+                <p className="ad-err" role="alert">
+                    {error}
+                </p>
+            ) : null}
         </section>
+    )
+}
+
+function ZoomCard({ link, api, onSaved }: { link: string | null; api: Api; onSaved: (link: string | null) => void }) {
+    const [value, setValue] = useState(link ?? "")
+    const [error, setError] = useState("")
+    const [saving, setSaving] = useState(false)
+    const [saved, setSaved] = useState(false)
+    useEffect(() => setValue(link ?? ""), [link])
+    const dirty = value.trim() !== (link ?? "")
+
+    const save = async (e: FormEvent) => {
+        e.preventDefault()
+        setSaving(true)
+        setError("")
+        try {
+            const { status, data } = await api<{ ok: boolean; zoomLink?: string | null; error?: string }>("/zoom", { method: "PUT", body: { link: value.trim() } })
+            if (status === 200 && data.ok) {
+                onSaved(data.zoomLink ?? null)
+                setSaved(true)
+                setTimeout(() => setSaved(false), 2500)
+            } else setError(data.error ?? "That didn't save. Try again.")
+        } catch (err) {
+            if (!(err instanceof Unauthorized)) setError((err as Error).message)
+        } finally {
+            setSaving(false)
+        }
+    }
+
+    return (
+        <form className="ad-card" aria-labelledby="zoom-h" onSubmit={save} noValidate>
+            <h2 id="zoom-h">Zoom</h2>
+            <Field label="Personal meeting link" htmlFor="ad-zoom" error={error}>
+                <input id="ad-zoom" className="ad-input" type="url" inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="https://us02web.zoom.us/j/…" value={value} onChange={(e) => setValue(e.target.value)} />
+            </Field>
+            <p className="ad-note">{link ? "Every Zoom invite carries this link." : "Until a link is saved, Zoom bookings arrive as requests by email."}</p>
+            <div className="ad-save">
+                <span className={`ad-saved${saved ? " on" : ""}`} role="status" aria-live="polite">
+                    {saved ? "Saved" : ""}
+                </span>
+                <button type="submit" className="ad-pill" disabled={!dirty || saving}>
+                    {saving ? "Saving" : "Save"}
+                </button>
+            </div>
+        </form>
     )
 }
 
@@ -712,7 +845,7 @@ function Admin({ base }: { base: string }) {
         try {
             const { status, data } = await api<{ ok: boolean; error?: string } & AdminState>("")
             if (status === 200 && data.ok) {
-                setState({ user: data.user, events: data.events, calendar: data.calendar, bookings: data.bookings })
+                setState({ user: data.user, events: data.events, google: data.google, zoomLink: data.zoomLink, bookings: data.bookings })
                 setLoadError("")
             } else setLoadError(data.error ?? "Couldn't load the pages. Try again.")
         } catch (err) {
@@ -723,10 +856,15 @@ function Admin({ base }: { base: string }) {
     useEffect(() => {
         if (!token) return
         void load()
-        // Coming back from connecting the calendar in another tab shows the new status.
+        // Coming back from connecting Google in another tab shows the new status. The connect
+        // links carry a 10-minute ticket, so they are refreshed every 5 minutes too.
         const onFocus = () => document.visibilityState === "visible" && void load()
         document.addEventListener("visibilitychange", onFocus)
-        return () => document.removeEventListener("visibilitychange", onFocus)
+        const timer = setInterval(() => document.visibilityState === "visible" && void load(), 5 * 60_000)
+        return () => {
+            document.removeEventListener("visibilitychange", onFocus)
+            clearInterval(timer)
+        }
     }, [token, load])
 
     if (!token) {
@@ -780,7 +918,8 @@ function Admin({ base }: { base: string }) {
                             <p className="ad-note">No Lazarus booking pages yet.</p>
                         </div>
                     )}
-                    <CalendarCard calendar={state.calendar} />
+                    <GoogleCard google={state.google} api={api} onChanged={() => void load()} />
+                    <ZoomCard link={state.zoomLink} api={api} onSaved={(link) => setState((s) => (s ? { ...s, zoomLink: link } : s))} />
                     <Meetings bookings={state.bookings} api={api} onCancelled={(id) => setState((s) => (s ? { ...s, bookings: s.bookings.filter((b) => b.id !== id) } : s))} />
                 </>
             )}
