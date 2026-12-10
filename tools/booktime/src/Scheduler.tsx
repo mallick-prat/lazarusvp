@@ -29,6 +29,38 @@ interface Slot {
     area?: string
     /** Places to meet at this time. Overrides the event's list when present. */
     places?: string[]
+    /** Neighborhood of Prat's meeting just before this time. */
+    from?: string
+    /** Neighborhood of his next meeting after it. */
+    to?: string
+}
+
+/** How far a meeting spot may be from where Prat comes from and goes next, and where those are. */
+interface Halo {
+    minutes: number
+    km: number
+    hoods: Record<string, [number, number]>
+}
+type Circle = { name: string; lat: number; lon: number }
+
+const shortHood = (n: string) => n.replace(/, (Somerville|Boston)$/, "")
+
+/** "near Chelsea", or "between Chelsea and Flatiron" when he comes from one and heads to the other. */
+function nearText(s: Slot | null | undefined): string {
+    if (!s) return ""
+    if (s.from && s.to && s.from !== s.to) return `between ${shortHood(s.from)} and ${shortHood(s.to)}`
+    const one = s.from || s.to
+    return one ? `near ${shortHood(one)}` : ""
+}
+
+/** The halo circles for a time: one around each neighborhood it sits between. */
+function circlesFor(s: Slot | null | undefined, halo: Halo | null): Circle[] {
+    if (!s || !halo) return []
+    const names = [...new Set([s.from, s.to].filter((n): n is string => !!n))]
+    return names.flatMap((name) => {
+        const c = halo.hoods[name]
+        return c ? [{ name, lat: c[0], lon: c[1] }] : []
+    })
 }
 
 type LocationKind = "zoom" | "in_person" | "phone"
@@ -383,6 +415,25 @@ const BIAS = { lat: 42.3736, lon: -71.1097 }
 const AREA_BIAS = new Map<string, Promise<{ lat: number; lon: number }>>()
 type LatLon = { lat: number; lon: number }
 
+function kmBetween(a: LatLon, b: LatLon): number {
+    const rad = Math.PI / 180
+    const h = Math.sin(((b.lat - a.lat) * rad) / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(((b.lon - a.lon) * rad) / 2) ** 2
+    return 2 * 6371 * Math.asin(Math.sqrt(h))
+}
+/** Inside every circle: a short trip from where he comes from and where he goes next. */
+const fitsHalo = (p: LatLon, circles: Circle[], km: number) => circles.every((c) => kmBetween(p, c) <= km)
+const centroid = (pts: LatLon[]): LatLon => ({ lat: pts.reduce((a, p) => a + p.lat, 0) / pts.length, lon: pts.reduce((a, p) => a + p.lon, 0) / pts.length })
+
+/** A circle of `km` around a point, as a closed lon/lat ring for the map. */
+function ring(c: LatLon, km: number, n = 72): [number, number][] {
+    const dLat = km / 110.574
+    const dLon = km / (111.32 * Math.cos((c.lat * Math.PI) / 180))
+    return Array.from({ length: n + 1 }, (_, i) => {
+        const a = (i / n) * 2 * Math.PI
+        return [c.lon + dLon * Math.cos(a), c.lat + dLat * Math.sin(a)] as [number, number]
+    })
+}
+
 /** Where searches lean: the area's own spot, found near the page's center, so "Chelsea" on a New York page is Manhattan, not Massachusetts. */
 function areaBias(area: string | undefined, center: LatLon = BIAS): Promise<LatLon> {
     if (!area) return Promise.resolve(center)
@@ -432,49 +483,112 @@ function loadMapLibre(): Promise<any> {
     return maplibrePromise
 }
 
-function MapView({ place, accent }: { place: Place; accent: string }) {
+/**
+ * The meeting map: the picked spot's pin, and around where Prat comes from and goes next a soft
+ * circle of a short trip. Where the circles overlap the fill doubles, so the good area glows.
+ */
+function MapView({ place, circles, km, accent }: { place: Place | null; circles: Circle[]; km: number; accent: string }) {
     const ref = useRef<HTMLDivElement>(null)
     const map = useRef<any>(null)
+    const lib = useRef<any>(null)
     const marker = useRef<any>(null)
+    const tags = useRef<any[]>([])
+    const [ready, setReady] = useState(false)
     const [failed, setFailed] = useState(false)
+    const ringKey = circles.map((c) => `${c.name}:${c.lat},${c.lon}`).join("|") + `@${km}`
 
     useEffect(() => {
         let gone = false
+        const start = place ?? (circles.length ? centroid(circles) : BIAS)
         loadMapLibre()
             .then((ml) => {
-                if (gone || !ref.current) return
-                if (!map.current) {
-                    map.current = new ml.Map({
-                        container: ref.current,
-                        style: MAP_STYLE,
-                        center: [place.lon, place.lat],
-                        zoom: 15,
-                        attributionControl: false,
-                        cooperativeGestures: true,
-                    })
-                    map.current.scrollZoom.disable()
-                    // Credits collapse to the small (i) button, and phones pinch to zoom instead of buttons.
-                    map.current.addControl(new ml.AttributionControl({ compact: true }), "bottom-right")
-                    map.current.once("load", () => ref.current?.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"))
-                    if (!window.matchMedia?.("(pointer: coarse)").matches) map.current.addControl(new ml.NavigationControl({ showCompass: false }), "bottom-left")
-                    const el = document.createElement("div")
-                    el.className = "xfs-pin"
-                    el.innerHTML = `<span class="xfs-pin-pulse" style="background:${accent}"></span><svg width="30" height="38" viewBox="0 0 30 38" aria-hidden="true"><path d="M15 37s12-12.6 12-22A12 12 0 0 0 3 15c0 9.4 12 22 12 22z" fill="${accent}"/><circle cx="15" cy="15" r="4.6" fill="${ON}"/></svg>`
-                    marker.current = new ml.Marker({ element: el, anchor: "bottom" }).setLngLat([place.lon, place.lat]).addTo(map.current)
-                } else {
-                    marker.current?.setLngLat([place.lon, place.lat])
-                    map.current.flyTo({ center: [place.lon, place.lat], zoom: 15, speed: 1.4 })
-                }
+                if (gone || !ref.current || map.current) return
+                lib.current = ml
+                map.current = new ml.Map({
+                    container: ref.current,
+                    style: MAP_STYLE,
+                    center: [start.lon, start.lat],
+                    zoom: circles.length ? 13 : 15,
+                    attributionControl: false,
+                    cooperativeGestures: true,
+                })
+                map.current.scrollZoom.disable()
+                // Credits collapse to the small (i) button, and phones pinch to zoom instead of buttons.
+                map.current.addControl(new ml.AttributionControl({ compact: true }), "bottom-right")
+                if (!window.matchMedia?.("(pointer: coarse)").matches) map.current.addControl(new ml.NavigationControl({ showCompass: false }), "bottom-left")
+                map.current.once("load", () => {
+                    ref.current?.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show")
+                    map.current.addSource("xfs-halo", { type: "geojson", data: { type: "FeatureCollection", features: [] } })
+                    map.current.addLayer({ id: "xfs-halo-fill", type: "fill", source: "xfs-halo", paint: { "fill-color": accent, "fill-opacity": 0, "fill-opacity-transition": { duration: 700 } } })
+                    map.current.addLayer({ id: "xfs-halo-line", type: "line", source: "xfs-halo", paint: { "line-color": accent, "line-width": 1.2, "line-dasharray": [2, 2.5], "line-opacity": 0, "line-opacity-transition": { duration: 700 } } })
+                    if (!gone) setReady(true)
+                })
             })
             .catch(() => !gone && setFailed(true))
         return () => {
             gone = true
         }
-    }, [place.lat, place.lon, accent])
+        // The map is made once; the effects below move it.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
+
+    // Circles and their neighborhood tags.
+    useEffect(() => {
+        const m = map.current
+        const ml = lib.current
+        if (!ready || !m || !ml) return
+        m.getSource("xfs-halo")?.setData({
+            type: "FeatureCollection",
+            features: circles.map((c) => ({ type: "Feature", properties: { name: c.name }, geometry: { type: "Polygon", coordinates: [ring(c, km)] } })),
+        })
+        const on = circles.length > 0
+        m.setPaintProperty("xfs-halo-fill", "fill-opacity", on ? 0.09 : 0)
+        m.setPaintProperty("xfs-halo-line", "line-opacity", on ? 0.5 : 0)
+        tags.current.forEach((t) => t.remove())
+        tags.current = circles.map((c) => {
+            const el = document.createElement("span")
+            el.className = "xfs-halo-tag"
+            el.textContent = shortHood(c.name)
+            return new ml.Marker({ element: el, anchor: "center" }).setLngLat([c.lon, c.lat]).addTo(m)
+        })
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [ready, ringKey])
+
+    // The picked spot's pin, and a frame that holds the circles and the pin.
+    useEffect(() => {
+        const m = map.current
+        const ml = lib.current
+        if (!ready || !m || !ml) return
+        if (place) {
+            if (!marker.current) {
+                const el = document.createElement("div")
+                el.className = "xfs-pin"
+                el.innerHTML = `<span class="xfs-pin-pulse" style="background:${accent}"></span><svg width="30" height="38" viewBox="0 0 30 38" aria-hidden="true"><path d="M15 37s12-12.6 12-22A12 12 0 0 0 3 15c0 9.4 12 22 12 22z" fill="${accent}"/><circle cx="15" cy="15" r="4.6" fill="${ON}"/></svg>`
+                marker.current = new ml.Marker({ element: el, anchor: "bottom" }).setLngLat([place.lon, place.lat]).addTo(m)
+            } else marker.current.setLngLat([place.lon, place.lat])
+        } else {
+            marker.current?.remove()
+            marker.current = null
+        }
+        if (circles.length) {
+            const pts = [...circles.flatMap((c) => ring(c, km, 8)), ...(place ? [[place.lon, place.lat] as [number, number]] : [])]
+            const lons = pts.map((p) => p[0])
+            const lats = pts.map((p) => p[1])
+            m.fitBounds(
+                [
+                    [Math.min(...lons), Math.min(...lats)],
+                    [Math.max(...lons), Math.max(...lats)],
+                ],
+                { padding: { top: place ? 78 : 24, bottom: 24, left: 24, right: 24 }, duration: 900, maxZoom: 15 },
+            )
+        } else if (place) m.flyTo({ center: [place.lon, place.lat], zoom: 15, speed: 1.4 })
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [ready, place?.lat, place?.lon, ringKey])
 
     useEffect(() => () => map.current?.remove(), [])
 
-    const gmaps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.label)}`
+    const gmaps = place ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.label)}` : ""
+    const where = circles.map((c) => shortHood(c.name)).join(" and ")
     return (
         <div className="xfs-map">
             {failed ? (
@@ -482,34 +596,73 @@ function MapView({ place, accent }: { place: Place; accent: string }) {
                     <Icon name="pin" size={28} color={accent} />
                 </div>
             ) : (
-                <div ref={ref} className="xfs-map-canvas" role="img" aria-label={`Map of ${place.label}`} />
+                <div ref={ref} className="xfs-map-canvas" role="img" aria-label={place ? `Map of ${place.label}` : `Map around ${where}`} />
             )}
-            <div className="xfs-map-chip">
-                <Icon name="pin" size={16} color={accent} />
-                <span>
-                    <b>{place.line1}</b>
-                    {place.line2 ? <span>{place.line2}</span> : null}
-                </span>
-                <a href={gmaps} target="_blank" rel="noreferrer">
-                    Directions
-                </a>
-            </div>
+            {place ? (
+                <div className="xfs-map-chip">
+                    <Icon name="pin" size={16} color={accent} />
+                    <span>
+                        <b>{place.line1}</b>
+                        {place.line2 ? <span>{place.line2}</span> : null}
+                    </span>
+                    <a href={gmaps} target="_blank" rel="noreferrer">
+                        Directions
+                    </a>
+                </div>
+            ) : null}
         </div>
     )
 }
 
-/** Free-text place with live suggestions; picking one drops a map down. */
-function AddressPicker({ value, onChange, accent, invalid, near, center }: { value: string; onChange: (v: string) => void; accent: string; invalid: boolean; near?: string; center?: LatLon }) {
+/**
+ * Free-text place with live suggestions; picking one drops a map down. Near a meeting of
+ * Prat's, the map shows the halo first, and spots outside it are dimmed and can't be picked.
+ */
+function AddressPicker({
+    value,
+    initial,
+    onChange,
+    accent,
+    invalid,
+    near,
+    center,
+    circles,
+    halo,
+    onSearchDown,
+}: {
+    value: string
+    initial: Place | null
+    onChange: (v: string, place: Place | null) => void
+    /** The search service failed or timed out, so a typed address has to do. */
+    onSearchDown: (down: boolean) => void
+    accent: string
+    invalid: boolean
+    near?: string
+    center?: LatLon
+    circles: Circle[]
+    halo: Halo | null
+}) {
     const [q, setQ] = useState(value)
     const [results, setResults] = useState<Place[]>([])
     const [open, setOpen] = useState(false)
     const [active, setActive] = useState(-1)
-    const [place, setPlace] = useState<Place | null>(null)
+    const [place, setPlace] = useState<Place | null>(initial && initial.label === value ? initial : null)
     const [searching, setSearching] = useState(false)
+    const [down, setDown] = useState(false)
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
     const ctrl = useRef<AbortController | null>(null)
-    const bias = useRef(center ?? BIAS)
+    const km = halo?.km ?? 0
+    const markDown = (v: boolean) => {
+        setDown(v)
+        onSearchDown(v)
+    }
+    const fits = (p: LatLon) => !circles.length || fitsHalo(p, circles, km)
+    const bias = useRef(circles.length ? centroid(circles) : (center ?? BIAS))
     useEffect(() => {
+        if (circles.length) {
+            bias.current = centroid(circles)
+            return
+        }
         let gone = false
         areaBias(near, center).then((b) => {
             if (!gone) bias.current = b
@@ -517,7 +670,8 @@ function AddressPicker({ value, onChange, accent, invalid, near, center }: { val
         return () => {
             gone = true
         }
-    }, [near])
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [near, circles.map((c) => c.name).join("|")])
 
     const search = (text: string) => {
         if (timer.current) clearTimeout(timer.current)
@@ -531,29 +685,47 @@ function AddressPicker({ value, onChange, accent, invalid, near, center }: { val
         timer.current = setTimeout(() => {
             const c = new AbortController()
             ctrl.current = c
-            const url = `${GEOCODER}?q=${encodeURIComponent(text.trim())}&limit=6&lang=en&lat=${bias.current.lat}&lon=${bias.current.lon}`
+            // A search that hangs counts as down after 6 seconds.
+            let slow = false
+            const limit = setTimeout(() => {
+                slow = true
+                c.abort()
+            }, 6000)
+            const url = `${GEOCODER}?q=${encodeURIComponent(text.trim())}&limit=8&lang=en&lat=${bias.current.lat}&lon=${bias.current.lon}`
             fetch(url, { signal: c.signal })
                 .then((r) => r.json())
                 .then((d: { features?: any[] }) => {
                     const seen = new Set<string>()
                     const list = (d.features ?? []).map(toPlace).filter((p): p is Place => !!p && !seen.has(p.label) && !!seen.add(p.label))
-                    setResults(list.slice(0, 5))
+                    // Spots inside the halo first; the rest stay visible, dimmed.
+                    const sorted = [...list.filter(fits), ...list.filter((p) => !fits(p))]
+                    setResults(sorted.slice(0, 5))
                     setActive(-1)
                     setOpen(true)
+                    markDown(false)
                 })
-                .catch(() => {})
-                .finally(() => setSearching(false))
+                .catch(() => {
+                    if (slow || !c.signal.aborted) markDown(true)
+                })
+                .finally(() => {
+                    clearTimeout(limit)
+                    if (ctrl.current === c) setSearching(false)
+                })
         }, 260)
     }
 
     const choose = (p: Place) => {
+        if (!fits(p)) return
         setQ(p.label)
         setPlace(p)
         setOpen(false)
         setResults([])
-        onChange(p.label)
+        onChange(p.label, p)
     }
 
+    // Phones keep the short prompt; the map's tags already say where.
+    const where = circles.length && window.innerWidth >= 560 ? ` near ${circles.map((c) => shortHood(c.name)).join(" or ")}` : ""
+    const showMap = !!place || circles.length > 0
     return (
         <div className="xfs-addr">
             <div style={{ position: "relative" }}>
@@ -563,7 +735,7 @@ function AddressPicker({ value, onChange, accent, invalid, near, center }: { val
                 <input
                     className={`xfs-input${invalid ? " err" : ""}`}
                     style={{ paddingLeft: 40 }}
-                    placeholder="Search a cafe or address"
+                    placeholder={`Search a cafe or address${where}`}
                     role="combobox"
                     aria-label="Your place"
                     aria-expanded={open && results.length > 0}
@@ -574,7 +746,7 @@ function AddressPicker({ value, onChange, accent, invalid, near, center }: { val
                     onChange={(e) => {
                         setQ(e.target.value)
                         setPlace(null)
-                        onChange(e.target.value)
+                        onChange(e.target.value, null)
                         search(e.target.value)
                     }}
                     onFocus={() => results.length && setOpen(true)}
@@ -596,28 +768,35 @@ function AddressPicker({ value, onChange, accent, invalid, near, center }: { val
                 {searching ? <span className="xfs-addr-spin" aria-hidden="true" /> : null}
                 {open && results.length ? (
                     <ul id="xfs-addr-list" role="listbox" className="xfs-addr-list">
-                        {results.map((p, i) => (
-                            <li
-                                key={p.label}
-                                id={`xfs-addr-${i}`}
-                                role="option"
-                                aria-selected={i === active}
-                                className={i === active ? "act" : ""}
-                                onMouseDown={(e) => e.preventDefault()}
-                                onMouseEnter={() => setActive(i)}
-                                onClick={() => choose(p)}
-                            >
-                                <Icon name="pin" size={16} color={i === active ? accent : MUTE} />
-                                <span>
-                                    <b>{p.line1}</b>
-                                    {p.line2 ? <span>{p.line2}</span> : null}
-                                </span>
-                            </li>
-                        ))}
+                        {results.map((p, i) => {
+                            const far = !fits(p)
+                            return (
+                                <li
+                                    key={p.label}
+                                    id={`xfs-addr-${i}`}
+                                    role="option"
+                                    aria-selected={i === active}
+                                    aria-disabled={far || undefined}
+                                    title={far ? `More than ${halo?.minutes ?? 15} minutes from where Prat will be` : undefined}
+                                    className={`${i === active ? "act" : ""}${far ? " far" : ""}`}
+                                    onMouseDown={(e) => e.preventDefault()}
+                                    onMouseEnter={() => setActive(i)}
+                                    onClick={() => choose(p)}
+                                >
+                                    <Icon name="pin" size={16} color={i === active && !far ? accent : MUTE} />
+                                    <span>
+                                        <b>{p.line1}</b>
+                                        {p.line2 ? <span>{p.line2}</span> : null}
+                                    </span>
+                                    {far ? <em>too far</em> : null}
+                                </li>
+                            )
+                        })}
                     </ul>
                 ) : null}
             </div>
-            <div className={`xfs-map-wrap${place ? " on" : ""}`}>{place ? <MapView place={place} accent={accent} /> : null}</div>
+            {down ? <p className="xfs-addr-down">Place search isn’t answering right now. Type the full address and it will go through.</p> : null}
+            <div className={`xfs-map-wrap${showMap ? " on" : ""}`}>{showMap ? <MapView place={place} circles={circles} km={km} accent={accent} /> : null}</div>
         </div>
     )
 }
@@ -933,6 +1112,10 @@ export default function JointScheduler(props: JointSchedulerProps) {
     const [profile, setProfile] = useState<Profile | null>(null)
     const [mode, setMode] = useState<"event" | "profile">("event")
     const [ownPlace, setOwnPlace] = useState(false)
+    // The guest's own spot as picked from the search list, with its coordinates for the halo check.
+    const [spotPlace, setSpotPlace] = useState<Place | null>(null)
+    const [halo, setHalo] = useState<Halo | null>(null)
+    const [searchDown, setSearchDown] = useState(false)
     const [tz, setTz] = useState(DEFAULT_ZONE)
     const [h24, setH24] = useState(false)
     const [phase, setPhase] = useState<"loading" | "error" | "ready">("loading")
@@ -996,6 +1179,7 @@ export default function JointScheduler(props: JointSchedulerProps) {
                 phoneRequired?: boolean
                 off?: boolean
                 dailyPlaces?: boolean
+                halo?: Halo | null
                 visitor?: { timeZone?: string | null }
                 booking?: Moving
             }) => {
@@ -1010,6 +1194,7 @@ export default function JointScheduler(props: JointSchedulerProps) {
                 startTransition(() => {
                     if (d.booking) setMoving(d.booking)
                     setSlots(d.slots ?? [])
+                    setHalo(d.halo ?? null)
                     if (d.video) setVideo(d.video)
                     if (d.minutes) setMinutes(d.minutes)
                     if (d.lengths?.length)
@@ -1057,6 +1242,7 @@ export default function JointScheduler(props: JointSchedulerProps) {
         setMonth("")
         setNotice("")
         setOwnPlace(false)
+        setSpotPlace(null)
         setForm((f) => ({ ...f, location: "" }))
         setMeta((x) => ({ ...x, title: ev.title }))
         load(false, 0, url)
@@ -1171,6 +1357,8 @@ export default function JointScheduler(props: JointSchedulerProps) {
     const dayAreas = [...new Set(times.map((s) => s.area ?? ""))]
     const dayArea = dayAreas.length === 1 ? dayAreas[0] : ""
     const dayIndex = dayKeys.indexOf(activeDay)
+    // Where Prat comes from and goes next around the picked time: the guest's spot must sit inside both.
+    const circles = circlesFor(pick, halo)
     // No listed places at this time: the guest names one, so the search box shows on its own.
     const searchOnly = event.location === "in_person" && !!event.allowCustomPlace && !dayPlaces.length
     // A new time can mean a new neighborhood: drop a listed place that isn't offered then.
@@ -1292,7 +1480,11 @@ export default function JointScheduler(props: JointSchedulerProps) {
         if (!EMAIL_RE.test(form.email.trim())) errs.email = "Enter a valid email."
         if (event.location === "in_person") {
             if (ownPlace) {
+                const listed = spotPlace && spotPlace.label === form.location ? spotPlace : null
                 if (form.location.trim().length < 4) errs.location = "Enter the address or place."
+                else if (circles.length && !listed && !searchDown) errs.location = "Pick the spot from the list."
+                else if (circles.length && listed && halo && !fitsHalo(listed, circles, halo.km))
+                    errs.location = `Pick somewhere within ${halo.minutes} minutes of ${circles.map((c) => shortHood(c.name)).join(" and ")}.`
             } else if (!dayPlaces.includes(form.location)) errs.location = "Pick a place."
         }
         if (event.phoneRequired && form.phone.replace(/\D/g, "").length < 7) errs.phone = "Enter a phone number."
@@ -1310,6 +1502,7 @@ export default function JointScheduler(props: JointSchedulerProps) {
                 guests: [...new Set([...guests, ...draftGuests.map((g) => g.toLowerCase())])],
                 start: pick.start,
                 minutes,
+                ...(ownPlace && spotPlace && spotPlace.label === form.location ? { placeLat: spotPlace.lat, placeLon: spotPlace.lon } : {}),
                 ...(testMode ? { _test: true } : {}),
             }),
         })
@@ -1329,7 +1522,8 @@ export default function JointScheduler(props: JointSchedulerProps) {
                 } else if (status === 429) {
                     setNotice(`You already have meetings booked. Email ${meta.contact} to add another.`)
                 } else if (status === 400) {
-                    setNotice("Check your name and email.")
+                    const why = typeof body?.error === "string" && /spot|place/.test(body.error) ? body.error : ""
+                    setNotice(why ? `${why[0].toUpperCase()}${why.slice(1)}.` : "Check your name and email.")
                 } else {
                     setNotice(`Booking failed. Try again or email ${meta.contact}.`)
                 }
@@ -1424,7 +1618,12 @@ export default function JointScheduler(props: JointSchedulerProps) {
 @keyframes xfs-pulse{0%{transform:scale(.6);opacity:.45}100%{transform:scale(2.6);opacity:0}}
 .xfs-root .maplibregl-ctrl-group{border-radius:8px;box-shadow:0 2px 8px rgba(2,4,18,0.36)}
 .xfs-root .maplibregl-ctrl-attrib{font-size:10px}
-@media (prefers-reduced-motion:reduce){.xfs-map-wrap,.xfs-pin-pulse,.xfs-event{transition:none;animation:none}}
+.xfs-halo-tag{font:500 11px/1 ${SANS};color:${INK};padding:4px 8px;border-radius:999px;background:rgba(9,13,44,.58);border:1px solid rgba(214,224,255,.22);backdrop-filter:blur(6px);white-space:nowrap;pointer-events:none;animation:xfs-fade .7s ease-out both}
+.xfs-addr-list li.far{cursor:default;opacity:.42}
+.xfs-addr-down{margin:8px 0 0;font:400 13px/1.45 ${SANS};color:${MUTE};animation:xfs-fade .3s ease-out}
+.xfs-addr-list li.far.act{background:transparent}
+.xfs-addr-list li>em{margin-left:auto;align-self:center;font:400 12px ${SANS};font-style:normal;color:${MUTE};white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.xfs-map-wrap,.xfs-pin-pulse,.xfs-event,.xfs-halo-tag{transition:none;animation:none}}
 .xfs-places{display:flex;flex-direction:column;gap:8px}
 .xfs-places[hidden]{display:none}
 .xfs-place{display:flex;align-items:center;gap:10px;min-height:46px;padding:0 14px;border:1px solid ${FIELD};border-radius:8px;font:16px ${SANS};color:${INK};cursor:pointer;transition:border-color .15s,background .15s}
@@ -1437,6 +1636,13 @@ export default function JointScheduler(props: JointSchedulerProps) {
 .xfs-times[data-top="true"][data-more="true"]{-webkit-mask-image:linear-gradient(to bottom,transparent,#000 28px,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(to bottom,transparent,#000 28px,#000 calc(100% - 44px),transparent)}
 .xfs-time{flex-shrink:0;width:100%;height:48px;display:flex;align-items:center;justify-content:center;gap:10px;border-radius:8px;border:1px solid rgba(214,224,255,0.64);background:rgba(255,255,255,.035);color:${accent};font:500 15px ${SANS};cursor:pointer;transition:border-color .15s,box-shadow .15s}
 .xfs-time:hover{border-color:${accent};box-shadow:inset 0 0 0 1px ${accent}}
+.xfs-time.has-near{position:relative;overflow:hidden}
+.xfs-time-t{display:block;transition:transform .24s cubic-bezier(.2,.8,.3,1)}
+.xfs-near{position:absolute;left:10px;right:10px;bottom:7px;font:400 11.5px/1 ${SANS};letter-spacing:0;color:${MUTE};text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transform:translate3d(0,6px,0);transition:opacity .22s ease-out,transform .26s cubic-bezier(.2,.8,.3,1);pointer-events:none}
+.xfs-time.has-near:hover .xfs-time-t,.xfs-time.has-near:focus-visible .xfs-time-t{transform:translate3d(0,-7px,0)}
+.xfs-time.has-near:hover .xfs-near,.xfs-time.has-near:focus-visible .xfs-near{opacity:1;transform:none;transition-delay:.04s}
+.xfs-picked-near{flex-basis:100%;display:flex;align-items:center;justify-content:center;gap:5px;padding:2px 0 4px;font:400 12.5px/1.2 ${SANS};color:${MUTE};animation:xfs-rise .32s cubic-bezier(.2,.8,.3,1) .06s backwards}
+@media (hover:none){.xfs-near{display:none}.xfs-time.has-near:hover .xfs-time-t{transform:none}}
 .xfs-input{width:100%;min-height:48px;padding:12px 14px;border:1px solid ${FIELD};border-radius:8px;font:16px ${SANS};color:${INK};background:rgba(255,255,255,.035);box-sizing:border-box;outline:none;transition:border-color .15s,box-shadow .15s}
 .xfs-input:focus,.xfs-chips:focus-within{border-color:${accent};box-shadow:0 0 0 3px rgba(214,224,255,0.19)}
 .xfs-input.err{border-color:${ERRC}}
@@ -1522,6 +1728,7 @@ export default function JointScheduler(props: JointSchedulerProps) {
 .xfs-root .xfs-place input:checked::after{content:"";width:8px;height:8px;border-radius:50%;background:${INK}}
 .xfs-root .xfs-place input:focus-visible{outline:2px solid ${INK};outline-offset:2px}
 @container (max-width:900px){.xfs-times{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}.xfs-times>[data-picked]{grid-column:1/-1}.xfs-time{height:44px}}
+@container (max-width:900px){.xfs-near{display:none}.xfs-time.has-near:hover .xfs-time-t,.xfs-time.has-near:focus-visible .xfs-time-t{transform:none}}
 .xfs-time,.xfs-day,.xfs-tzopt .t{font-variant-numeric:tabular-nums}
 .xfs-area{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:14px;font-weight:400;color:${MUTE}}
 .xfs-input::placeholder{color:${FAINT}}
@@ -1728,7 +1935,7 @@ export default function JointScheduler(props: JointSchedulerProps) {
                         <div key={`${activeDay}-${minutes}`} ref={listRef} className="xfs-times" data-enter="" onScroll={(e) => markMore(e.currentTarget)}>
                             {times.map((s, i) =>
                                 pick?.start === s.start ? (
-                                    <div key={s.start} data-picked="" style={{ display: "flex", gap: 8, flexShrink: 0, ["--i" as string]: i } as CSSProperties}>
+                                    <div key={s.start} data-picked="" style={{ display: "flex", flexWrap: "wrap", gap: "6px 8px", flexShrink: 0, ["--i" as string]: i } as CSSProperties}>
                                         <div className="xfs-picked-time" style={{ flex: 1, height: 48, borderRadius: 8, background: "rgba(238, 242, 255, .14)", color: INK, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 500, fontSize: 15 }}>
                                             {clock(s.start, tz, h24)}
                                         </div>
@@ -1744,17 +1951,28 @@ export default function JointScheduler(props: JointSchedulerProps) {
                                         >
                                             Next
                                         </button>
+                                        {nearText(s) ? (
+                                            <div className="xfs-picked-near">
+                                                <Icon name="pin" size={12} color={MUTE} />
+                                                Prat is {nearText(s)}
+                                            </div>
+                                        ) : null}
                                     </div>
                                 ) : (
                                     <button
                                         key={s.start}
                                         type="button"
-                                        className="xfs-time"
+                                        className={`xfs-time${nearText(s) ? " has-near" : ""}`}
                                         style={{ ["--i" as string]: i } as CSSProperties}
-                                        aria-label={`${clock(s.start, tz, h24)}, ${fmt(s.start, tz, { weekday: "long", month: "long", day: "numeric" })}`}
+                                        aria-label={`${clock(s.start, tz, h24)}, ${fmt(s.start, tz, { weekday: "long", month: "long", day: "numeric" })}${nearText(s) ? `, ${nearText(s)}` : ""}`}
                                         onClick={() => setPick(s)}
                                     >
-                                        {clock(s.start, tz, h24)}
+                                        <span className="xfs-time-t">{clock(s.start, tz, h24)}</span>
+                                        {nearText(s) ? (
+                                            <span className="xfs-near" aria-hidden="true">
+                                                {nearText(s)}
+                                            </span>
+                                        ) : null}
                                     </button>
                                 )
                             )}
@@ -1914,14 +2132,19 @@ export default function JointScheduler(props: JointSchedulerProps) {
                         {ownPlace ? (
                             <div style={{ marginTop: 10 }}>
                                 <AddressPicker
-                                    key={pick?.area ?? ""}
+                                    key={`${pick?.area ?? ""}|${circles.map((c) => c.name).join("|")}`}
                                     near={pick?.area}
                                     center={center}
+                                    circles={circles}
+                                    halo={halo}
+                                    initial={spotPlace}
+                                    onSearchDown={setSearchDown}
                                     value={form.location}
                                     accent={accent}
                                     invalid={!!errors.location}
-                                    onChange={(v) => {
+                                    onChange={(v, p) => {
                                         setForm((f) => ({ ...f, location: v }))
+                                        setSpotPlace(p)
                                         if (errors.location) setErrors((x) => ({ ...x, location: "" }))
                                     }}
                                 />
