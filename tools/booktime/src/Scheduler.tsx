@@ -197,7 +197,7 @@ const ZONE_GROUPS: { title: string; fixed?: boolean; zones: Zone[] }[] = [
 const ALL_ZONES = ZONE_GROUPS.flatMap((g) => g.zones)
 const zoneById = (id: string) => ALL_ZONES.find((z) => z.id === id)
 
-// Carbon icons (IBM, Apache-2.0), the same set the Xfund dealroom uses.
+// Carbon icons (IBM, Apache-2.0), the same set the deal room uses.
 const ICONS: Record<string, string> = {
     back: "M14 26 15.41 24.59 7.83 17 28 17 28 15 7.83 15 15.41 7.41 14 6 4 16 14 26z",
     prev: "M10 16 20 6 21.4 7.4 12.8 16 21.4 24.6 20 26z",
@@ -1084,7 +1084,7 @@ const RESCHEDULE_RE = /^[0-9a-f-]{36}\.[A-Za-z0-9_-]{22}$/i
  * Coffee with Prat at lazarusvp.com/booktime. A copy of the xfund.com/booktime
  * component (xfund-pipeline), restyled for Lazarus: night-blue glass, a grotesk,
  * and places that follow where Prat is each day (each slot's area and places,
- * from 📍 events on his calendar). The Xfund backend checks his calendars.
+ * from 📍 events on his calendar). The Lazarus booking API checks his calendars.
  * Add ?xfs_test=1 to the page URL to run the whole flow without booking.
  *
  * @framerIntrinsicWidth 1040
@@ -1258,7 +1258,7 @@ export default function JointScheduler(props: JointSchedulerProps) {
     const showMenu = () => {
         if (!profile) return
         setMode("profile")
-        setMeta((x) => ({ ...x, title: profile.name, byline: "Xfund", contact: profile.contact }))
+        setMeta((x) => ({ ...x, title: profile.name, byline: "Lazarus Fund", contact: profile.contact }))
         setPhase("ready")
     }
     useEffect(() => {
