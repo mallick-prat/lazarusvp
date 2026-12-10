@@ -52,7 +52,7 @@ The page (`admin/app.js`) talks to `lazarus-booktime.vercel.app/api/admin` (repo
 To set or change the password, from `~/lazarus-booktime`:
 
 ```
-node scripts/hash-password.mjs | vercel env add ADMIN_PASSWORD_HASH production --sensitive --force
+h="$(node scripts/hash-password.mjs)" && printf %s "$h" | vercel env add ADMIN_PASSWORD_HASH --environment production --sensitive --force
 ```
 
 then redeploy. A new password signs out every open session.
