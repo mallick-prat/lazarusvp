@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Privacy · Lazarus Fund</title>
+<meta name="description" content="How the Lazarus Fund booking pages use your information and Google data.">
+<meta name="theme-color" content="#0b1033">
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="canonical" href="https://lazarusvp.com/privacy/">
+<link rel="preload" as="image" href="/assets/marble.webp">
+<link rel="stylesheet" href="/assets/site.css">
+<style>
+  .page { position: relative; z-index: 1; min-height: 100svh; display: grid; place-items: center; padding: 84px 22px 96px; }
+  .back { position: fixed; z-index: 2; top: max(24px, env(safe-area-inset-top)); left: clamp(22px, 4vw, 52px); color: rgba(238, 242, 255, .78); text-decoration: none; font-size: 25px; line-height: 1; }
+  .doc { position: relative; max-width: 620px; color: rgba(238, 242, 255, .9); font-size: 18px; line-height: 1.55; }
+  h1 { margin: 0 0 6px; font-weight: 400; font-size: clamp(34px, 4vw, 48px); letter-spacing: .12em; color: #eef2ff; text-transform: uppercase; }
+  .updated { margin: 0 0 30px; color: rgba(238, 242, 255, .6); font-size: 15px; }
+  h2 { margin: 30px 0 8px; font-weight: 400; font-size: 21px; color: #eef2ff; }
+  p, ul { margin: 0 0 12px; }
+  ul { padding-left: 20px; }
+  a { color: #eef2ff; }
+</style>
+</head>
+<body>
+<canvas id="flow" aria-hidden="true"></canvas>
+<div class="veil" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+<a class="back" href="/" aria-label="Back to home">←</a>
+<main class="page">
+  <article class="doc" aria-labelledby="t">
+    <h1 id="t">Privacy</h1>
+    <p class="updated">Updated December 10, 2026</p>
+
+    <p>This covers the booking pages at lazarusvp.com/booktime, where you can book time with Prat Mallick of Lazarus Fund.</p>
+
+    <h2>What you give us</h2>
+    <p>When you book, we keep what you type: your name, email, any guests' emails, and, when the page asks, your firm, phone number, meeting place and a note. We use it only to set up, move or cancel that meeting.</p>
+
+    <h2>Where it goes</h2>
+    <ul>
+      <li>A Google Calendar invite from Prat's calendar to you and your guests.</li>
+      <li>Our booking database, so the meeting can be moved or cancelled.</li>
+      <li>Sometimes an email to contact@lazarusvp.com, when an invite can't be sent automatically.</li>
+    </ul>
+    <p>The services that run this see the data only to do that work: Vercel and Neon (hosting and database), Google (calendar invites) and Resend (email). We don't sell it or share it with anyone else.</p>
+
+    <h2>Google data</h2>
+    <p>The Lazarus Fund app connects only to Prat's own Google accounts, never to yours. With that access it reads when he is busy and where his own meetings are, so the pages offer times and places he can make. It also creates, moves and cancels the invites for meetings booked here. It does not read your Google account.</p>
+    <p>Google data is used only to run these booking pages. It is not sold, not used for ads, and not used to train AI models. Lazarus Fund's use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+
+    <h2>Deleting your information</h2>
+    <p>Email <a href="mailto:contact@lazarusvp.com">contact@lazarusvp.com</a> and we will delete your bookings and any emails about them.</p>
+  </article>
+</main>
+<footer>
+  <a href="mailto:contact@lazarusvp.com">Contact</a>
+  <time id="now"></time>
+</footer>
+<script src="/assets/site.js"></script>
+</body>
+</html>

@@ -11,6 +11,7 @@ Static site for Lazarus Fund at lazarusvp.com, served by GitHub Pages from `main
 - `/booktime/zoom/` — book a 30 minute Zoom with Prat. A Coffee / Zoom switch links it with `/booktime/`.
 - `/booktime/nyc/` — meet Prat in person while he is in New York. `/booktime/irl-nyc/` redirects here.
 - `/admin/` — Prat signs in and edits the Lazarus booking pages. Hidden: not linked anywhere, `noindex`.
+- `/privacy/` — privacy notice for the booking pages. Google's sign-in screen for the Lazarus Fund app links here.
 
 To add a company, add an `<li>` in `investments/index.html` and its name to the two `description` meta tags.
 
