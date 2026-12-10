@@ -1,0 +1,17 @@
+{
+  "name": "lazarus-booktime",
+  "private": true,
+  "description": "Builds /booktime/app.js, the coffee booking page. Run: npm install && npm run build",
+  "scripts": {
+    "build": "esbuild src/main.tsx --bundle --minify --format=esm --target=es2020 --jsx=automatic --define:process.env.NODE_ENV='\"production\"' --legal-comments=none --outfile=../../booktime/app.js",
+    "check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "esbuild": "^0.28.2",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "typescript": "^5.9.0"
+  }
+}
