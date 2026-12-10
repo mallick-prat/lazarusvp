@@ -17,6 +17,8 @@ interface JointSchedulerProps {
     hosts: string
     contactEmail: string
     accent: string
+    /** Where place searches lean, and where area names are looked up. Defaults to Cambridge. */
+    center?: LatLon
     style?: CSSProperties
 }
 
@@ -379,18 +381,22 @@ interface Place {
 const GEOCODER = "https://photon.komoot.io/api/"
 const BIAS = { lat: 42.3736, lon: -71.1097 }
 const AREA_BIAS = new Map<string, Promise<{ lat: number; lon: number }>>()
-function areaBias(area: string | undefined): Promise<{ lat: number; lon: number }> {
-    if (!area) return Promise.resolve(BIAS)
-    let hit = AREA_BIAS.get(area)
+type LatLon = { lat: number; lon: number }
+
+/** Where searches lean: the area's own spot, found near the page's center, so "Chelsea" on a New York page is Manhattan, not Massachusetts. */
+function areaBias(area: string | undefined, center: LatLon = BIAS): Promise<LatLon> {
+    if (!area) return Promise.resolve(center)
+    const key = `${area}@${center.lat},${center.lon}`
+    let hit = AREA_BIAS.get(key)
     if (!hit) {
-        hit = fetch(`${GEOCODER}?q=${encodeURIComponent(area)}&limit=1&lang=en&lat=${BIAS.lat}&lon=${BIAS.lon}`)
+        hit = fetch(`${GEOCODER}?q=${encodeURIComponent(area)}&limit=1&lang=en&lat=${center.lat}&lon=${center.lon}`)
             .then((r) => r.json())
             .then((d: { features?: { geometry?: { coordinates?: number[] } }[] }) => {
                 const [lon, lat] = d.features?.[0]?.geometry?.coordinates ?? []
-                return typeof lat === "number" && typeof lon === "number" ? { lat, lon } : BIAS
+                return typeof lat === "number" && typeof lon === "number" ? { lat, lon } : center
             })
-            .catch(() => BIAS)
-        AREA_BIAS.set(area, hit)
+            .catch(() => center)
+        AREA_BIAS.set(key, hit)
     }
     return hit
 }
@@ -493,7 +499,7 @@ function MapView({ place, accent }: { place: Place; accent: string }) {
 }
 
 /** Free-text place with live suggestions; picking one drops a map down. */
-function AddressPicker({ value, onChange, accent, invalid, near }: { value: string; onChange: (v: string) => void; accent: string; invalid: boolean; near?: string }) {
+function AddressPicker({ value, onChange, accent, invalid, near, center }: { value: string; onChange: (v: string) => void; accent: string; invalid: boolean; near?: string; center?: LatLon }) {
     const [q, setQ] = useState(value)
     const [results, setResults] = useState<Place[]>([])
     const [open, setOpen] = useState(false)
@@ -502,10 +508,10 @@ function AddressPicker({ value, onChange, accent, invalid, near }: { value: stri
     const [searching, setSearching] = useState(false)
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
     const ctrl = useRef<AbortController | null>(null)
-    const bias = useRef(BIAS)
+    const bias = useRef(center ?? BIAS)
     useEffect(() => {
         let gone = false
-        areaBias(near).then((b) => {
+        areaBias(near, center).then((b) => {
             if (!gone) bias.current = b
         })
         return () => {
@@ -905,7 +911,7 @@ const RESCHEDULE_RE = /^[0-9a-f-]{36}\.[A-Za-z0-9_-]{22}$/i
  * @framerSupportedLayoutHeight auto
  */
 export default function JointScheduler(props: JointSchedulerProps) {
-    const { apiURL, title, hosts, contactEmail, accent } = props
+    const { apiURL, title, hosts, contactEmail, accent, center } = props
     // /booktime/<name> pages book that person; /booktime books the endpoint in apiURL.
     const [endpoint, setEndpoint] = useState(apiURL)
     const apiBase = apiURL.replace(/\/[^/?]+(\?.*)?$/, "")
@@ -1165,12 +1171,21 @@ export default function JointScheduler(props: JointSchedulerProps) {
     const dayAreas = [...new Set(times.map((s) => s.area ?? ""))]
     const dayArea = dayAreas.length === 1 ? dayAreas[0] : ""
     const dayIndex = dayKeys.indexOf(activeDay)
+    // No listed places at this time: the guest names one, so the search box shows on its own.
+    const searchOnly = event.location === "in_person" && !!event.allowCustomPlace && !dayPlaces.length
     // A new time can mean a new neighborhood: drop a listed place that isn't offered then.
     useEffect(() => {
+        if (searchOnly) {
+            if (!ownPlace) {
+                setOwnPlace(true)
+                setForm((f) => ({ ...f, location: "" }))
+            }
+            return
+        }
         if (!event.dailyPlaces || ownPlace) return
         setForm((f) => (f.location && !dayPlaces.includes(f.location) ? { ...f, location: "" } : f))
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [pick?.start])
+    }, [pick?.start, searchOnly])
 
     const grid = useMemo(() => {
         if (!activeMonth) return []
@@ -1411,6 +1426,7 @@ export default function JointScheduler(props: JointSchedulerProps) {
 .xfs-root .maplibregl-ctrl-attrib{font-size:10px}
 @media (prefers-reduced-motion:reduce){.xfs-map-wrap,.xfs-pin-pulse,.xfs-event{transition:none;animation:none}}
 .xfs-places{display:flex;flex-direction:column;gap:8px}
+.xfs-places[hidden]{display:none}
 .xfs-place{display:flex;align-items:center;gap:10px;min-height:46px;padding:0 14px;border:1px solid ${FIELD};border-radius:8px;font:16px ${SANS};color:${INK};cursor:pointer;transition:border-color .15s,background .15s}
 .xfs-place:hover{border-color:${INK}}
 .xfs-place.on{border-color:${accent};background:rgba(214,224,255,0.08)}
@@ -1761,7 +1777,7 @@ export default function JointScheduler(props: JointSchedulerProps) {
                     disabled={busy}
                     style={{ marginTop: 28, background: accent, color: ON, border: "none", opacity: busy ? 0.6 : 1, cursor: busy ? "default" : "pointer" }}
                 >
-                    {busy ? "Moving" : "Move coffee"}
+                    {busy ? "Moving" : "Move booktime"}
                 </button>
             </form>
         )
@@ -1859,7 +1875,7 @@ export default function JointScheduler(props: JointSchedulerProps) {
                         <legend style={{ ...label, padding: 0 }}>
                             Where <span style={{ color: accent }}>*</span>
                         </legend>
-                        <div className="xfs-places">
+                        <div className="xfs-places" hidden={searchOnly}>
                             {dayPlaces.map((p) => (
                                 <label key={p} className={`xfs-place${!ownPlace && form.location === p ? " on" : ""}`}>
                                     <input
@@ -1900,6 +1916,7 @@ export default function JointScheduler(props: JointSchedulerProps) {
                                 <AddressPicker
                                     key={pick?.area ?? ""}
                                     near={pick?.area}
+                                    center={center}
                                     value={form.location}
                                     accent={accent}
                                     invalid={!!errors.location}
@@ -1954,7 +1971,7 @@ export default function JointScheduler(props: JointSchedulerProps) {
                     disabled={busy}
                     style={{ marginTop: 28, background: accent, color: ON, border: "none", opacity: busy ? 0.6 : 1, cursor: busy ? "default" : "pointer" }}
                 >
-                    {busy ? "Booking" : "Book coffee"}
+                    {busy ? "Booking" : "Booktime"}
                 </button>
             </form>
         )
