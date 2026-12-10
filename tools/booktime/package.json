@@ -1,10 +1,9 @@
 {
   "name": "lazarus-booktime",
   "private": true,
-  "description": "Builds /booktime/app.js (the booking page) and /admin/app.js (the admin). Run: npm install && npm run build && npm run build:admin",
+  "description": "Builds /booktime/app.js (the booking page). Run: npm install && npm run build",
   "scripts": {
     "build": "esbuild src/main.tsx --bundle --minify --format=esm --target=es2020 --jsx=automatic --define:process.env.NODE_ENV='\"production\"' --legal-comments=none --outfile=../../booktime/app.js",
-    "build:admin": "esbuild src/admin.tsx --bundle --minify --format=esm --target=es2020 --jsx=automatic --define:process.env.NODE_ENV='\"production\"' --legal-comments=none --outfile=../../admin/app.js",
     "check": "tsc --noEmit"
   },
   "devDependencies": {
