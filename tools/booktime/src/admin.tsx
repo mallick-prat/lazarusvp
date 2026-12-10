@@ -148,12 +148,12 @@ function useApi(base: string, token: string | null, onSignedOut: (why: string) =
 
 function Switch({ on, onChange, label, hint }: { on: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
     return (
-        <div className="ad-row">
-            <span className="ad-row-text">
+        <div className="lz-row">
+            <span className="lz-row-text">
                 <span>{label}</span>
-                {hint ? <span className="ad-hint">{hint}</span> : null}
+                {hint ? <span className="lz-hint">{hint}</span> : null}
             </span>
-            <button type="button" role="switch" aria-checked={on} aria-label={label} className={`ad-switch${on ? " on" : ""}`} onClick={() => onChange(!on)}>
+            <button type="button" role="switch" aria-checked={on} aria-label={label} className={`lz-switch${on ? " on" : ""}`} onClick={() => onChange(!on)}>
                 <span />
             </button>
         </div>
@@ -162,19 +162,19 @@ function Switch({ on, onChange, label, hint }: { on: boolean; onChange: (v: bool
 
 function Field({ label, children, error, htmlFor }: { label: string; children: ReactNode; error?: string; htmlFor?: string }) {
     return (
-        <div className="ad-field">
-            <label className="ad-label" htmlFor={htmlFor}>
+        <div className="lz-field">
+            <label className="lz-label" htmlFor={htmlFor}>
                 {label}
             </label>
             {children}
-            {error ? <p className="ad-err">{error}</p> : null}
+            {error ? <p className="lz-err">{error}</p> : null}
         </div>
     )
 }
 
 function Select({ id, value, options, onChange, label }: { id: string; value: number; options: number[]; onChange: (n: number) => void; label: (n: number) => string }) {
     return (
-        <select id={id} className="ad-input ad-select" value={value} onChange={(e) => onChange(Number(e.target.value))}>
+        <select id={id} className="lz-input lz-select" value={value} onChange={(e) => onChange(Number(e.target.value))}>
             {options.map((n) => (
                 <option key={n} value={n}>
                     {label(n)}
@@ -194,7 +194,7 @@ function TimeSelect({ value, onChange, label, min, max }: { value: number; onCha
         value,
     )
     return (
-        <select aria-label={label} className="ad-input ad-select ad-time" value={value} onChange={(e) => onChange(Number(e.target.value))}>
+        <select aria-label={label} className="lz-input lz-select lz-time" value={value} onChange={(e) => onChange(Number(e.target.value))}>
             {opts.map((n) => (
                 <option key={n} value={n}>
                     {clock(n)}
@@ -212,26 +212,26 @@ function HoursEditor({ value, onChange }: { value: Weekly; onChange: (w: Weekly)
         onChange(next)
     }
     return (
-        <div className="ad-hours">
+        <div className="lz-hours">
             {DAYS.map(([day, name]) => {
                 const ranges = value[day] ?? []
                 const on = ranges.length > 0
                 return (
-                    <div className={`ad-day${on ? " on" : ""}`} key={day}>
-                        <div className="ad-day-head">
-                            <button type="button" role="switch" aria-checked={on} aria-label={`${name} open`} className={`ad-switch sm${on ? " on" : ""}`} onClick={() => setDay(day, on ? null : [[9 * 60, 17 * 60]])}>
+                    <div className={`lz-day${on ? " on" : ""}`} key={day}>
+                        <div className="lz-day-head">
+                            <button type="button" role="switch" aria-checked={on} aria-label={`${name} open`} className={`lz-switch sm${on ? " on" : ""}`} onClick={() => setDay(day, on ? null : [[9 * 60, 17 * 60]])}>
                                 <span />
                             </button>
-                            <span className="ad-day-name">{name}</span>
+                            <span className="lz-day-name">{name}</span>
                         </div>
                         {on ? (
-                            <div className="ad-ranges">
+                            <div className="lz-ranges">
                                 {ranges.map(([a, b], i) => (
-                                    <div className="ad-range" key={i}>
+                                    <div className="lz-range" key={i}>
                                         <TimeSelect label={`${name} from`} value={a} min={0} max={1425} onChange={(n) => setDay(day, ranges.map((r, j) => (j === i ? [n, Math.max(r[1], n + 15)] : r)))} />
-                                        <span className="ad-to">to</span>
+                                        <span className="lz-to">to</span>
                                         <TimeSelect label={`${name} to`} value={b} min={a + 15} max={1440} onChange={(n) => setDay(day, ranges.map((r, j) => (j === i ? [r[0], n] : r)))} />
-                                        <button type="button" className="ad-x" aria-label={`Remove ${clock(a)} to ${clock(b)} on ${name}`} onClick={() => setDay(day, ranges.filter((_, j) => j !== i))}>
+                                        <button type="button" className="lz-x" aria-label={`Remove ${clock(a)} to ${clock(b)} on ${name}`} onClick={() => setDay(day, ranges.filter((_, j) => j !== i))}>
                                             ×
                                         </button>
                                     </div>
@@ -239,7 +239,7 @@ function HoursEditor({ value, onChange }: { value: Weekly; onChange: (w: Weekly)
                                 {ranges[ranges.length - 1][1] <= 1380 ? (
                                     <button
                                         type="button"
-                                        className="ad-link"
+                                        className="lz-link"
                                         onClick={() => {
                                             const end = ranges[ranges.length - 1][1]
                                             const start = Math.min(end + 60, 1380)
@@ -251,7 +251,7 @@ function HoursEditor({ value, onChange }: { value: Weekly; onChange: (w: Weekly)
                                 ) : null}
                             </div>
                         ) : (
-                            <span className="ad-closed">Closed</span>
+                            <span className="lz-closed">Closed</span>
                         )}
                     </div>
                 )
@@ -385,41 +385,41 @@ function EventCard({ event, api, onSaved }: { event: AdminEvent; api: Api; onSav
     const otherErrors = Object.entries(errors).filter(([k]) => !["title", "lengths", "hours", "range", "places", "form"].includes(k))
 
     return (
-        <form className="ad-card ad-event" onSubmit={save} aria-labelledby={id("h")} noValidate>
-            <header className="ad-event-head">
+        <form className="lz-card lz-event" onSubmit={save} aria-labelledby={id("h")} noValidate>
+            <header className="lz-event-head">
                 <div>
                     <h2 id={id("h")}>{event.title}</h2>
-                    <a className="ad-url" href={event.url} target="_blank" rel="noopener">
+                    <a className="lz-url" href={event.url} target="_blank" rel="noopener">
                         {event.path}
                     </a>
                 </div>
-                <button type="button" role="switch" aria-checked={draft.active} aria-label="Taking bookings" className={`ad-onoff${draft.active ? " on" : ""}`} onClick={() => set("active", !draft.active)}>
-                    <span className={`ad-switch${draft.active ? " on" : ""}`} aria-hidden="true">
+                <button type="button" role="switch" aria-checked={draft.active} aria-label="Taking bookings" className={`lz-onoff${draft.active ? " on" : ""}`} onClick={() => set("active", !draft.active)}>
+                    <span className={`lz-switch${draft.active ? " on" : ""}`} aria-hidden="true">
                         <span />
                     </span>
                     {draft.active ? "On" : "Off"}
                 </button>
             </header>
 
-            <div className="ad-grid">
+            <div className="lz-grid">
                 <Field label="Title" htmlFor={id("title")} error={errors.title}>
-                    <input id={id("title")} className="ad-input" value={draft.title} maxLength={80} onChange={(e) => set("title", e.target.value)} />
+                    <input id={id("title")} className="lz-input" value={draft.title} maxLength={80} onChange={(e) => set("title", e.target.value)} />
                 </Field>
 
                 <Field label="Lengths" error={errors.lengths}>
-                    <div className="ad-chips" role="group" aria-label="Lengths">
+                    <div className="lz-chips" role="group" aria-label="Lengths">
                         {lengthChoices.map((n) => {
                             const on = draft.lengths.includes(n)
                             return (
-                                <button key={n} type="button" aria-pressed={on} className={`ad-chip${on ? " on" : ""}`} onClick={() => set("lengths", on ? draft.lengths.filter((x) => x !== n) : [...draft.lengths, n])}>
+                                <button key={n} type="button" aria-pressed={on} className={`lz-chip${on ? " on" : ""}`} onClick={() => set("lengths", on ? draft.lengths.filter((x) => x !== n) : [...draft.lengths, n])}>
                                     {minutes(n)}
                                 </button>
                             )
                         })}
                     </div>
                     {shownLengths.length > 1 ? (
-                        <div className="ad-inline">
-                            <label htmlFor={id("default")} className="ad-hint">
+                        <div className="lz-inline">
+                            <label htmlFor={id("default")} className="lz-hint">
                                 Default
                             </label>
                             <Select id={id("default")} value={shownLengths.includes(draft.defaultLength) ? draft.defaultLength : shownLengths[0]} options={shownLengths} label={minutes} onChange={(n) => set("defaultLength", n)} />
@@ -428,38 +428,38 @@ function EventCard({ event, api, onSaved }: { event: AdminEvent; api: Api; onSav
                 </Field>
             </div>
 
-            <section className="ad-sub" aria-labelledby={id("hours")}>
+            <section className="lz-sub" aria-labelledby={id("hours")}>
                 <h3 id={id("hours")}>Hours</h3>
                 {draft.hours ? (
                     <HoursEditor value={draft.hours} onChange={(w) => set("hours", w)} />
                 ) : (
-                    <p className="ad-note">
+                    <p className="lz-note">
                         Weekdays, 9 am to 6 pm.{" "}
-                        <button type="button" className="ad-link" onClick={() => set("hours", { 1: [[540, 1020]], 2: [[540, 1020]], 3: [[540, 1020]], 4: [[540, 1020]], 5: [[540, 1020]] })}>
+                        <button type="button" className="lz-link" onClick={() => set("hours", { 1: [[540, 1020]], 2: [[540, 1020]], 3: [[540, 1020]], 4: [[540, 1020]], 5: [[540, 1020]] })}>
                             Set hours here
                         </button>
                     </p>
                 )}
-                {errors.hours ? <p className="ad-err">{errors.hours}</p> : null}
+                {errors.hours ? <p className="lz-err">{errors.hours}</p> : null}
             </section>
 
-            <section className="ad-sub" aria-labelledby={id("when")}>
+            <section className="lz-sub" aria-labelledby={id("when")}>
                 <h3 id={id("when")}>When people can book</h3>
                 <Switch on={draft.useRange} onChange={(v) => set("useRange", v)} label="Only between dates" />
                 {draft.useRange ? (
-                    <div className="ad-inline ad-dates">
-                        <label className="ad-hint" htmlFor={id("from")}>
+                    <div className="lz-inline lz-dates">
+                        <label className="lz-hint" htmlFor={id("from")}>
                             From
                         </label>
-                        <input id={id("from")} type="date" className="ad-input ad-date" value={draft.rangeStart} onChange={(e) => set("rangeStart", e.target.value)} />
-                        <label className="ad-hint" htmlFor={id("to")}>
+                        <input id={id("from")} type="date" className="lz-input lz-date" value={draft.rangeStart} onChange={(e) => set("rangeStart", e.target.value)} />
+                        <label className="lz-hint" htmlFor={id("to")}>
                             to
                         </label>
-                        <input id={id("to")} type="date" className="ad-input ad-date" value={draft.rangeEnd} min={draft.rangeStart || undefined} onChange={(e) => set("rangeEnd", e.target.value)} />
+                        <input id={id("to")} type="date" className="lz-input lz-date" value={draft.rangeEnd} min={draft.rangeStart || undefined} onChange={(e) => set("rangeEnd", e.target.value)} />
                     </div>
                 ) : null}
-                {errors.range ? <p className="ad-err">{errors.range}</p> : null}
-                <div className="ad-grid four">
+                {errors.range ? <p className="lz-err">{errors.range}</p> : null}
+                <div className="lz-grid four">
                     {!draft.useRange ? (
                         <Field label="How far ahead" htmlFor={id("horizon")}>
                             <Select id={id("horizon")} value={draft.horizonDays} options={withCurrent(HORIZON, draft.horizonDays)} label={horizonLabel} onChange={(n) => set("horizonDays", n)} />
@@ -480,14 +480,14 @@ function EventCard({ event, api, onSaved }: { event: AdminEvent; api: Api; onSav
                 </div>
             </section>
 
-            <section className="ad-sub" aria-labelledby={id("where")}>
+            <section className="lz-sub" aria-labelledby={id("where")}>
                 <h3 id={id("where")}>Where</h3>
                 {inPerson ? (
                     <Field label="Default places, one per line" htmlFor={id("places")} error={errors.places}>
-                        <textarea id={id("places")} className="ad-input ad-area" rows={Math.max(3, draft.placesText.split("\n").length + 1)} value={draft.placesText} onChange={(e) => set("placesText", e.target.value)} />
+                        <textarea id={id("places")} className="lz-input lz-area" rows={Math.max(3, draft.placesText.split("\n").length + 1)} value={draft.placesText} onChange={(e) => set("placesText", e.target.value)} />
                     </Field>
                 ) : null}
-                <div className="ad-rows">
+                <div className="lz-rows">
                     {inPerson ? <Switch on={draft.allowCustomPlace} onChange={(v) => set("allowCustomPlace", v)} label="Guests can suggest a place" /> : null}
                     {inPerson ? <Switch on={draft.followPins} onChange={(v) => set("followPins", v)} label="Places follow 📍 events" hint="A 📍 event on your calendar sets the area and places for that time." /> : null}
                     {inPerson && draft.nearby !== undefined ? <Switch on={draft.nearby} onChange={(v) => set("nearby", v)} label="Stay within 15 minutes of your next thing" hint="Reads the addresses on your meetings before and after each time. Guests see the neighborhood, never the address, and can only pick a spot within about 15 minutes of both. Times you couldn't make in 15 minutes each way are hidden." /> : null}
@@ -496,7 +496,7 @@ function EventCard({ event, api, onSaved }: { event: AdminEvent; api: Api; onSav
             </section>
 
             {otherErrors.length || errors.form ? (
-                <div className="ad-err ad-form-err" role="alert">
+                <div className="lz-err lz-form-err" role="alert">
                     {errors.form ? <p>{errors.form}</p> : null}
                     {otherErrors.map(([k, v]) => (
                         <p key={k}>{v}</p>
@@ -504,19 +504,19 @@ function EventCard({ event, api, onSaved }: { event: AdminEvent; api: Api; onSav
                 </div>
             ) : null}
 
-            <div className="ad-save">
-                <span className={`ad-saved${saved ? " on" : ""}`} role="status" aria-live="polite">
+            <div className="lz-save">
+                <span className={`lz-saved${saved ? " on" : ""}`} role="status" aria-live="polite">
                     {saved ? "Saved" : ""}
                 </span>
                 {dirty ? (
-                    <button type="button" className="ad-link quiet" onClick={() => {
+                    <button type="button" className="lz-link quiet" onClick={() => {
                             setDraft(draftFrom(event))
                             setErrors({})
                         }}>
                         Undo changes
                     </button>
                 ) : null}
-                <button type="submit" className="ad-pill" disabled={!dirty || saving}>
+                <button type="submit" className="lz-pill" disabled={!dirty || saving}>
                     {saving ? "Saving" : "Save"}
                 </button>
             </div>
@@ -549,41 +549,41 @@ function GoogleCard({ google, api, onChanged }: { google: GoogleState; api: Api;
 
     const disconnectButton = (key: string, label: string, warning: string) =>
         confirming === key ? (
-            <span className="ad-confirm">
-                <span className="ad-hint">{warning}</span>
-                <button type="button" className="ad-link quiet" onClick={() => setConfirming(null)} disabled={busy === key}>
+            <span className="lz-confirm">
+                <span className="lz-hint">{warning}</span>
+                <button type="button" className="lz-link quiet" onClick={() => setConfirming(null)} disabled={busy === key}>
                     Keep
                 </button>
-                <button type="button" className="ad-pill ghost danger" onClick={() => disconnect(key)} disabled={busy === key}>
+                <button type="button" className="lz-pill ghost danger" onClick={() => disconnect(key)} disabled={busy === key}>
                     {busy === key ? "Disconnecting" : "Disconnect"}
                 </button>
             </span>
         ) : (
-            <button type="button" className="ad-link quiet" aria-label={label} onClick={() => setConfirming(key)}>
+            <button type="button" className="lz-link quiet" aria-label={label} onClick={() => setConfirming(key)}>
                 Disconnect
             </button>
         )
 
     if (!google.configured) {
         return (
-            <section className="ad-card ad-cal" aria-labelledby="cal-h">
+            <section className="lz-card lz-cal" aria-labelledby="cal-h">
                 <h2 id="cal-h">Google Calendar</h2>
-                <p className="ad-note">Google isn't set up on the server yet, so the pages show no times.</p>
+                <p className="lz-note">Google isn't set up on the server yet, so the pages show no times.</p>
             </section>
         )
     }
 
     return (
-        <section className="ad-card ad-cal" aria-labelledby="cal-h">
+        <section className="lz-card lz-cal" aria-labelledby="cal-h">
             <h2 id="cal-h">Google Calendar</h2>
             {google.primary ? (
-                <div className="ad-cal-row">
+                <div className="lz-cal-row">
                     <p>
                         Invites come from <b>{google.primary.account}</b>, and its busy times block the pages.
                     </p>
-                    <span className="ad-cal-actions">
+                    <span className="lz-cal-actions">
                         {confirming !== "primary" ? (
-                            <a className="ad-link quiet" href={google.connectPrimary} target="_blank" rel="noopener">
+                            <a className="lz-link quiet" href={google.connectPrimary} target="_blank" rel="noopener">
                                 Reconnect
                             </a>
                         ) : null}
@@ -591,15 +591,15 @@ function GoogleCard({ google, api, onChanged }: { google: GoogleState; api: Api;
                     </span>
                 </div>
             ) : (
-                <div className="ad-cal-row">
+                <div className="lz-cal-row">
                     <p>No calendar is connected, so the pages show no times. Connect the account the invites should come from.</p>
-                    <a className="ad-pill" href={google.connectPrimary} target="_blank" rel="noopener">
+                    <a className="lz-pill" href={google.connectPrimary} target="_blank" rel="noopener">
                         Connect Google
                     </a>
                 </div>
             )}
             {google.checks.map((c) => (
-                <div className="ad-cal-row" key={c.key}>
+                <div className="lz-cal-row" key={c.key}>
                     <p>
                         Busy times on <b>{c.account}</b> also block the pages.
                     </p>
@@ -607,15 +607,15 @@ function GoogleCard({ google, api, onChanged }: { google: GoogleState; api: Api;
                 </div>
             ))}
             {google.primary ? (
-                <div className="ad-cal-row">
-                    <p className="ad-hint">Another calendar, like a work account, can block times too.</p>
-                    <a className="ad-pill ghost" href={google.connectCheck} target="_blank" rel="noopener">
+                <div className="lz-cal-row">
+                    <p className="lz-hint">Another calendar, like a work account, can block times too.</p>
+                    <a className="lz-pill ghost" href={google.connectCheck} target="_blank" rel="noopener">
                         Also check a calendar
                     </a>
                 </div>
             ) : null}
             {error ? (
-                <p className="ad-err" role="alert">
+                <p className="lz-err" role="alert">
                     {error}
                 </p>
             ) : null}
@@ -650,17 +650,17 @@ function ZoomCard({ link, api, onSaved }: { link: string | null; api: Api; onSav
     }
 
     return (
-        <form className="ad-card" aria-labelledby="zoom-h" onSubmit={save} noValidate>
+        <form className="lz-card" aria-labelledby="zoom-h" onSubmit={save} noValidate>
             <h2 id="zoom-h">Zoom</h2>
-            <Field label="Personal meeting link" htmlFor="ad-zoom" error={error}>
-                <input id="ad-zoom" className="ad-input" type="url" inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="https://us02web.zoom.us/j/…" value={value} onChange={(e) => setValue(e.target.value)} />
+            <Field label="Personal meeting link" htmlFor="lz-zoom" error={error}>
+                <input id="lz-zoom" className="lz-input" type="url" inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="https://us02web.zoom.us/j/…" value={value} onChange={(e) => setValue(e.target.value)} />
             </Field>
-            <p className="ad-note">{link ? "Every Zoom invite carries this link." : "Until a link is saved, Zoom bookings arrive as requests by email."}</p>
-            <div className="ad-save">
-                <span className={`ad-saved${saved ? " on" : ""}`} role="status" aria-live="polite">
+            <p className="lz-note">{link ? "Every Zoom invite carries this link." : "Until a link is saved, Zoom bookings arrive as requests by email."}</p>
+            <div className="lz-save">
+                <span className={`lz-saved${saved ? " on" : ""}`} role="status" aria-live="polite">
                     {saved ? "Saved" : ""}
                 </span>
-                <button type="submit" className="ad-pill" disabled={!dirty || saving}>
+                <button type="submit" className="lz-pill" disabled={!dirty || saving}>
                     {saving ? "Saving" : "Save"}
                 </button>
             </div>
@@ -691,29 +691,29 @@ function Meetings({ bookings, api, onCancelled }: { bookings: Booking[]; api: Ap
     }
 
     return (
-        <section className="ad-card" aria-labelledby="mt-h">
+        <section className="lz-card" aria-labelledby="mt-h">
             <h2 id="mt-h">Upcoming meetings</h2>
             {list.length ? (
-                <ul className="ad-meetings">
+                <ul className="lz-meetings">
                     {list.map((b) => {
                         const w = meetingWhen(b)
                         const asking = confirming === b.id
                         return (
                             <li key={b.id} className={asking ? "asking" : ""}>
-                                <div className="ad-when">
+                                <div className="lz-when">
                                     <span>{w.day}</span>
-                                    <span className="ad-hint">{w.time}</span>
+                                    <span className="lz-hint">{w.time}</span>
                                 </div>
-                                <div className="ad-who">
+                                <div className="lz-who">
                                     <span>
                                         {b.name}
-                                        {b.firm ? <span className="ad-hint"> · {b.firm}</span> : null}
+                                        {b.firm ? <span className="lz-hint"> · {b.firm}</span> : null}
                                     </span>
-                                    <span className="ad-hint">
+                                    <span className="lz-hint">
                                         {b.eventTitle}
                                         {b.location ? ` · ${b.location}` : ""}
                                     </span>
-                                    <span className="ad-hint ad-contact">
+                                    <span className="lz-hint lz-contact">
                                         <a href={`mailto:${b.email}`}>{b.email}</a>
                                         {b.phone ? (
                                             <>
@@ -723,19 +723,19 @@ function Meetings({ bookings, api, onCancelled }: { bookings: Booking[]; api: Ap
                                         ) : null}
                                     </span>
                                 </div>
-                                <div className="ad-cancel">
+                                <div className="lz-cancel">
                                     {asking ? (
                                         <>
-                                            <span className="ad-hint">Google emails everyone.</span>
-                                            <button type="button" className="ad-link quiet" onClick={() => setConfirming(null)} disabled={busy === b.id}>
+                                            <span className="lz-hint">Google emails everyone.</span>
+                                            <button type="button" className="lz-link quiet" onClick={() => setConfirming(null)} disabled={busy === b.id}>
                                                 Keep
                                             </button>
-                                            <button type="button" className="ad-pill ghost danger" onClick={() => cancel(b)} disabled={busy === b.id}>
+                                            <button type="button" className="lz-pill ghost danger" onClick={() => cancel(b)} disabled={busy === b.id}>
                                                 {busy === b.id ? "Cancelling" : "Cancel meeting"}
                                             </button>
                                         </>
                                     ) : (
-                                        <button type="button" className="ad-pill ghost" aria-label={`Cancel ${b.name}, ${w.day}`} onClick={() => {
+                                        <button type="button" className="lz-pill ghost" aria-label={`Cancel ${b.name}, ${w.day}`} onClick={() => {
                                                 setConfirming(b.id)
                                                 setError(null)
                                             }}>
@@ -744,7 +744,7 @@ function Meetings({ bookings, api, onCancelled }: { bookings: Booking[]; api: Ap
                                     )}
                                 </div>
                                 {error?.id === b.id ? (
-                                    <p className="ad-err ad-row-err" role="alert">
+                                    <p className="lz-err lz-row-err" role="alert">
                                         {error.text}
                                     </p>
                                 ) : null}
@@ -753,7 +753,7 @@ function Meetings({ bookings, api, onCancelled }: { bookings: Booking[]; api: Ap
                     })}
                 </ul>
             ) : (
-                <p className="ad-note">No upcoming meetings.</p>
+                <p className="lz-note">No upcoming meetings.</p>
             )}
         </section>
     )
@@ -790,18 +790,18 @@ function SignIn({ base, notice, onToken }: { base: string; notice: string; onTok
     }
 
     return (
-        <form className="ad-card ad-signin" onSubmit={submit} noValidate>
+        <form className="lz-card lz-signin" onSubmit={submit} noValidate>
             <h1>Sign in</h1>
-            <Field label="Username" htmlFor="ad-user">
-                <input id="ad-user" className="ad-input" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} />
+            <Field label="Username" htmlFor="lz-user">
+                <input id="lz-user" className="lz-input" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} />
             </Field>
-            <Field label="Password" htmlFor="ad-pass">
-                <input id="ad-pass" className="ad-input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <Field label="Password" htmlFor="lz-pass">
+                <input id="lz-pass" className="lz-input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
             </Field>
-            <p className="ad-err" role="alert">
+            <p className="lz-err" role="alert">
                 {error}
             </p>
-            <button type="submit" className="ad-pill wide" disabled={busy}>
+            <button type="submit" className="lz-pill wide" disabled={busy}>
                 {busy ? "Signing in" : "Sign in"}
             </button>
         </form>
@@ -882,24 +882,24 @@ function Admin({ base }: { base: string }) {
     }
 
     return (
-        <div className="ad-wrap">
-            <header className="ad-top">
+        <div className="lz-wrap">
+            <header className="lz-top">
                 <h1>Booking pages</h1>
-                <button type="button" className="ad-link quiet" onClick={() => signOut()}>
+                <button type="button" className="lz-link quiet" onClick={() => signOut()}>
                     Sign out
                 </button>
             </header>
             {!state ? (
-                <div className="ad-card ad-loading" role="status">
+                <div className="lz-card lz-loading" role="status">
                     {loadError ? (
                         <>
-                            <p className="ad-err">{loadError}</p>
-                            <button type="button" className="ad-link" onClick={() => void load()}>
+                            <p className="lz-err">{loadError}</p>
+                            <button type="button" className="lz-link" onClick={() => void load()}>
                                 Try again
                             </button>
                         </>
                     ) : (
-                        <span className="ad-hint">Loading</span>
+                        <span className="lz-hint">Loading</span>
                     )}
                 </div>
             ) : (
@@ -914,8 +914,8 @@ function Admin({ base }: { base: string }) {
                             />
                         ))
                     ) : (
-                        <div className="ad-card">
-                            <p className="ad-note">No Lazarus booking pages yet.</p>
+                        <div className="lz-card">
+                            <p className="lz-note">No Lazarus booking pages yet.</p>
                         </div>
                     )}
                     <GoogleCard google={state.google} api={api} onChanged={() => void load()} />
