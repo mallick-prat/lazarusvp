@@ -30,6 +30,7 @@ interface AdminEvent {
     bufferBefore: number
     bufferAfter: number
     nearby?: boolean
+    personalZoom?: boolean
 }
 
 interface Booking {
@@ -265,6 +266,7 @@ interface Draft {
     followPins: boolean
     askPhone: boolean
     nearby?: boolean
+    personalZoom?: boolean
 }
 
 function draftFrom(e: AdminEvent): Draft {
@@ -287,6 +289,7 @@ function draftFrom(e: AdminEvent): Draft {
         followPins: e.followPins,
         askPhone: e.askPhone,
         ...("nearby" in e ? { nearby: !!e.nearby } : {}),
+        ...("personalZoom" in e ? { personalZoom: !!e.personalZoom } : {}),
     }
 }
 
@@ -314,6 +317,7 @@ function payload(d: Draft): Record<string, unknown> {
         followPins: d.followPins,
         askPhone: d.askPhone,
         ...(d.nearby !== undefined ? { nearby: d.nearby } : {}),
+        ...(d.personalZoom !== undefined ? { personalZoom: d.personalZoom } : {}),
     }
 }
 
@@ -475,6 +479,7 @@ function EventCard({ event, api, onSaved }: { event: AdminEvent; api: Api; onSav
                     {inPerson ? <Switch on={draft.allowCustomPlace} onChange={(v) => set("allowCustomPlace", v)} label="Guests can suggest a place" /> : null}
                     {inPerson ? <Switch on={draft.followPins} onChange={(v) => set("followPins", v)} label="Places follow 📍 events" hint="A 📍 event on your calendar sets the area and places for that time." /> : null}
                     {inPerson && draft.nearby !== undefined ? <Switch on={draft.nearby} onChange={(v) => set("nearby", v)} label="Stay within 15 minutes of your next thing" hint="Reads the addresses on your meetings before and after each time. Guests see the neighborhood, never the address, and can only pick a spot within about 15 minutes of both. Times you couldn't make in 15 minutes each way are hidden." /> : null}
+                    {event.location === "zoom" && draft.personalZoom !== undefined ? <Switch on={draft.personalZoom} onChange={(v) => set("personalZoom", v)} label="Use my personal meeting link" hint="Every invite gets the personal link saved on deals.xfund.com/scheduling, under Calendar and Zoom. Off, each booking gets a Zoom meeting of its own." /> : null}
                     {event.location !== "phone" ? <Switch on={draft.askPhone} onChange={(v) => set("askPhone", v)} label="Ask for phone" /> : null}
                 </div>
             </section>
