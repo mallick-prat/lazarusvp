@@ -35,15 +35,27 @@ interface Slot {
     from?: string
     /** Neighborhood of his next meeting after it. */
     to?: string
+    /** Which timetable the commute areas use then: peak, midday, evening, or weekend. */
+    when?: string
 }
 
 /** How far a meeting spot may be from where Prat comes from and goes next, and where those are. */
 interface Halo {
     minutes: number
+    /** Radius of the plain circle for a neighborhood without a commute area. */
     km: number
     hoods: Record<string, [number, number]>
+    /** Neighborhoods with commute areas (walking and the subway), loaded from /commute/<name>. */
+    shaped?: string[]
+    /** Version of the commute data, so a new build is fetched fresh. */
+    v?: string
+    /** The fairest spot between two neighborhoods at a time of day, keyed "when|A|B" with the names sorted. */
+    meets?: Record<string, [number, number]>
 }
-type Circle = { name: string; lat: number; lon: number }
+/** Rings of [lon, lat]; the first ring of each polygon is its outline, the rest are holes. */
+type MultiPolygon = [number, number][][][]
+/** Where a spot may be for one neighborhood: its commute area when there is one, else a circle of halo.km. */
+type Area = { name: string; lat: number; lon: number; shape?: MultiPolygon; /** Which shape: name, timetable, data version. */ id?: string }
 
 const shortHood = (n: string) => n.replace(/, (Somerville|Boston)$/, "")
 
@@ -55,14 +67,39 @@ function nearText(s: Slot | null | undefined): string {
     return one ? `near ${shortHood(one)}` : ""
 }
 
-/** The halo circles for a time: one around each neighborhood it sits between. */
-function circlesFor(s: Slot | null | undefined, halo: Halo | null): Circle[] {
+/** The neighborhoods a time sits between, and whether each has a commute area to load. */
+function hoodsFor(s: Slot | null | undefined, halo: Halo | null): { name: string; lat: number; lon: number; shaped: boolean }[] {
     if (!s || !halo) return []
     const names = [...new Set([s.from, s.to].filter((n): n is string => !!n))]
     return names.flatMap((name) => {
         const c = halo.hoods[name]
-        return c ? [{ name, lat: c[0], lon: c[1] }] : []
+        return c ? [{ name, lat: c[0], lon: c[1], shaped: !!(s.when && halo.v && halo.shaped?.includes(name)) }] : []
     })
+}
+
+const shapeKey = (name: string, when?: string, v?: string) => `${name}|${when ?? ""}|${v ?? ""}`
+const SHAPES = new Map<string, Promise<MultiPolygon | null>>()
+
+/** One neighborhood's 15-minute commute area at a time of day, fetched once per page. Null when it can't load. */
+function loadShape(base: string, name: string, when: string, v: string): Promise<MultiPolygon | null> {
+    const key = shapeKey(name, when, v)
+    let hit = SHAPES.get(key)
+    if (!hit) {
+        hit = fetch(`${base}/commute/${encodeURIComponent(name)}?when=${encodeURIComponent(when)}&v=${encodeURIComponent(v)}`)
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d: { shape?: MultiPolygon } | null) => (d?.shape?.length ? d.shape : null))
+            .catch(() => null)
+        SHAPES.set(key, hit)
+    }
+    return hit
+}
+
+/** Where suggestions start: the fairest spot between two neighborhoods, or the one neighborhood itself. */
+function meetFor(s: Slot | null | undefined, halo: Halo | null, areas: Area[]): LatLon | null {
+    if (!s || !areas.length) return null
+    if (areas.length === 1) return { lat: areas[0].lat, lon: areas[0].lon }
+    const m = halo?.meets?.[[s.when ?? "", ...areas.map((a) => a.name).sort()].join("|")]
+    return m ? { lat: m[0], lon: m[1] } : centroid(areas)
 }
 
 type LocationKind = "zoom" | "in_person" | "phone"
@@ -422,8 +459,29 @@ function kmBetween(a: LatLon, b: LatLon): number {
     const h = Math.sin(((b.lat - a.lat) * rad) / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(((b.lon - a.lon) * rad) / 2) ** 2
     return 2 * 6371 * Math.asin(Math.sqrt(h))
 }
-/** Inside every circle: a short trip from where he comes from and where he goes next. */
-const fitsHalo = (p: LatLon, circles: Circle[], km: number) => circles.every((c) => kmBetween(p, c) <= km)
+/** Point in polygon by ray casting; holes count by the even-odd rule. */
+function inRings(p: LatLon, rings: [number, number][][]): boolean {
+    let inside = false
+    for (const r of rings) {
+        for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+            const [xi, yi] = r[i]
+            const [xj, yj] = r[j]
+            if (yi > p.lat !== yj > p.lat && p.lon < ((xj - xi) * (p.lat - yi)) / (yj - yi) + xi) inside = !inside
+        }
+    }
+    return inside
+}
+/** A spot this close to a neighborhood's center is always in reach, as the booking API counts it. */
+const NEAR_KM = 0.3
+const fitsArea = (p: LatLon, a: Area, km: number) =>
+    a.shape ? kmBetween(p, a) <= NEAR_KM || a.shape.some((poly) => inRings(p, poly)) : kmBetween(p, a) <= km
+/** Inside every area: a short trip from where he comes from and where he goes next. */
+const fitsHalo = (p: LatLon, areas: Area[], km: number) => areas.every((a) => fitsArea(p, a, km))
+/** An area's main piece (the one around its center) as [lon, lat] points, for framing the map. */
+const mainOutline = (a: Area, km: number): [number, number][] =>
+    a.shape ? ((a.shape.find((poly) => inRings(a, poly)) ?? a.shape[0])[0] ?? []) : ring(a, km, 8)
+const areaGeometry = (a: Area, km: number) =>
+    a.shape ? { type: "MultiPolygon", coordinates: a.shape } : { type: "Polygon", coordinates: [ring(a, km)] }
 const centroid = (pts: LatLon[]): LatLon => ({ lat: pts.reduce((a, p) => a + p.lat, 0) / pts.length, lon: pts.reduce((a, p) => a + p.lon, 0) / pts.length })
 
 /** A circle of `km` around a point, as a closed lon/lat ring for the map. */
@@ -486,10 +544,11 @@ function loadMapLibre(): Promise<any> {
 }
 
 /**
- * The meeting map: the picked spot's pin, and around where Prat comes from and goes next a soft
- * circle of a short trip. Where the circles overlap the fill doubles, so the good area glows.
+ * The meeting map: the picked spot's pin, and around where Prat comes from and goes next the area
+ * he can reach in 15 minutes by walking and the subway (a plain circle where there's no timetable).
+ * Where the areas overlap the fill doubles, so the good area glows.
  */
-function MapView({ place, circles, km, accent }: { place: Place | null; circles: Circle[]; km: number; accent: string }) {
+function MapView({ place, areas, km, accent }: { place: Place | null; areas: Area[]; km: number; accent: string }) {
     const ref = useRef<HTMLDivElement>(null)
     const map = useRef<any>(null)
     const lib = useRef<any>(null)
@@ -497,11 +556,11 @@ function MapView({ place, circles, km, accent }: { place: Place | null; circles:
     const tags = useRef<any[]>([])
     const [ready, setReady] = useState(false)
     const [failed, setFailed] = useState(false)
-    const ringKey = circles.map((c) => `${c.name}:${c.lat},${c.lon}`).join("|") + `@${km}`
+    const ringKey = areas.map((a) => `${a.name}:${a.lat},${a.lon}:${a.id ?? "circle"}`).join("|") + `@${km}`
 
     useEffect(() => {
         let gone = false
-        const start = place ?? (circles.length ? centroid(circles) : BIAS)
+        const start = place ?? (areas.length ? centroid(areas) : BIAS)
         loadMapLibre()
             .then((ml) => {
                 if (gone || !ref.current || map.current) return
@@ -510,7 +569,7 @@ function MapView({ place, circles, km, accent }: { place: Place | null; circles:
                     container: ref.current,
                     style: MAP_STYLE,
                     center: [start.lon, start.lat],
-                    zoom: circles.length ? 13 : 15,
+                    zoom: areas.length ? 13 : 15,
                     attributionControl: false,
                     cooperativeGestures: true,
                 })
@@ -534,29 +593,29 @@ function MapView({ place, circles, km, accent }: { place: Place | null; circles:
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
 
-    // Circles and their neighborhood tags.
+    // Areas and their neighborhood tags.
     useEffect(() => {
         const m = map.current
         const ml = lib.current
         if (!ready || !m || !ml) return
         m.getSource("xfs-halo")?.setData({
             type: "FeatureCollection",
-            features: circles.map((c) => ({ type: "Feature", properties: { name: c.name }, geometry: { type: "Polygon", coordinates: [ring(c, km)] } })),
+            features: areas.map((a) => ({ type: "Feature", properties: { name: a.name }, geometry: areaGeometry(a, km) })),
         })
-        const on = circles.length > 0
+        const on = areas.length > 0
         m.setPaintProperty("xfs-halo-fill", "fill-opacity", on ? 0.09 : 0)
         m.setPaintProperty("xfs-halo-line", "line-opacity", on ? 0.5 : 0)
         tags.current.forEach((t) => t.remove())
-        tags.current = circles.map((c) => {
+        tags.current = areas.map((a) => {
             const el = document.createElement("span")
             el.className = "xfs-halo-tag"
-            el.textContent = shortHood(c.name)
-            return new ml.Marker({ element: el, anchor: "center" }).setLngLat([c.lon, c.lat]).addTo(m)
+            el.textContent = shortHood(a.name)
+            return new ml.Marker({ element: el, anchor: "center" }).setLngLat([a.lon, a.lat]).addTo(m)
         })
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [ready, ringKey])
 
-    // The picked spot's pin, and a frame that holds the circles and the pin.
+    // The picked spot's pin, and a frame that holds the areas and the pin.
     useEffect(() => {
         const m = map.current
         const ml = lib.current
@@ -572,8 +631,8 @@ function MapView({ place, circles, km, accent }: { place: Place | null; circles:
             marker.current?.remove()
             marker.current = null
         }
-        if (circles.length) {
-            const pts = [...circles.flatMap((c) => ring(c, km, 8)), ...(place ? [[place.lon, place.lat] as [number, number]] : [])]
+        if (areas.length) {
+            const pts = [...areas.flatMap((a) => mainOutline(a, km)), ...(place ? [[place.lon, place.lat] as [number, number]] : [])]
             const lons = pts.map((p) => p[0])
             const lats = pts.map((p) => p[1])
             m.fitBounds(
@@ -590,7 +649,7 @@ function MapView({ place, circles, km, accent }: { place: Place | null; circles:
     useEffect(() => () => map.current?.remove(), [])
 
     const gmaps = place ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.label)}` : ""
-    const where = circles.map((c) => shortHood(c.name)).join(" and ")
+    const where = areas.map((a) => shortHood(a.name)).join(" and ")
     return (
         <div className="xfs-map">
             {failed ? (
@@ -617,8 +676,37 @@ function MapView({ place, circles, km, accent }: { place: Place | null; circles:
 }
 
 /**
+ * Cafes inside every area, nearest the fairest spot first: Photon matches names, so it asks for
+ * both "coffee" and "cafe" within about a kilometer. Free, and only the map point leaves the page.
+ */
+async function suggestSpots(meet: LatLon, areas: Area[], km: number, signal: AbortSignal): Promise<Place[]> {
+    const dLat = 0.9 / 110.574
+    const dLon = 0.9 / (111.32 * Math.cos((meet.lat * Math.PI) / 180))
+    const bbox = [meet.lon - dLon, meet.lat - dLat, meet.lon + dLon, meet.lat + dLat].map((x) => x.toFixed(5)).join(",")
+    const lists = await Promise.all(
+        ["coffee", "cafe"].map((q) =>
+            fetch(`${GEOCODER}?q=${q}&osm_tag=amenity:cafe&limit=20&lang=en&lat=${meet.lat}&lon=${meet.lon}&bbox=${bbox}`, { signal })
+                .then((r) => r.json())
+                .then((d: { features?: any[] }) => (d.features ?? []).map(toPlace))
+                .catch(() => [] as (Place | null)[]),
+        ),
+    )
+    // One branch per chain: "Joe Coffee" and "Joe Coffee Company" count once.
+    const chain = (name: string) =>
+        name.toLowerCase().replace(/\b(the|company|co|coffee|cafe|café|roasters?|bar|shop|bakery)\b|[^a-z\u00c0-\u024f]/g, "") || name
+    const seen = new Set<string>()
+    return lists
+        .flat()
+        .filter((p): p is Place => !!p && fitsHalo(p, areas, km))
+        .sort((a, b) => kmBetween(a, meet) - kmBetween(b, meet))
+        .filter((p) => !seen.has(chain(p.line1)) && !!seen.add(chain(p.line1)))
+        .slice(0, 3)
+}
+
+/**
  * Free-text place with live suggestions; picking one drops a map down. Near a meeting of
- * Prat's, the map shows the halo first, and spots outside it are dimmed and can't be picked.
+ * Prat's, the map shows the 15-minute areas first with a few cafes that work for both, and
+ * spots outside the areas are dimmed and can't be picked.
  */
 function AddressPicker({
     value,
@@ -628,7 +716,8 @@ function AddressPicker({
     invalid,
     near,
     center,
-    circles,
+    areas,
+    meet,
     halo,
     onSearchDown,
 }: {
@@ -641,7 +730,9 @@ function AddressPicker({
     invalid: boolean
     near?: string
     center?: LatLon
-    circles: Circle[]
+    areas: Area[]
+    /** Where suggestions and searches lean: the fairest spot between the areas. */
+    meet: LatLon | null
     halo: Halo | null
 }) {
     const [q, setQ] = useState(value)
@@ -658,11 +749,23 @@ function AddressPicker({
         setDown(v)
         onSearchDown(v)
     }
-    const fits = (p: LatLon) => !circles.length || fitsHalo(p, circles, km)
-    const bias = useRef(circles.length ? centroid(circles) : (center ?? BIAS))
+    const fits = (p: LatLon) => !areas.length || fitsHalo(p, areas, km)
+    const bias = useRef(meet ?? (areas.length ? centroid(areas) : (center ?? BIAS)))
+    const [suggested, setSuggested] = useState<Place[]>([])
+    const areaKey = areas.map((a) => `${a.name}:${a.id ?? "circle"}`).join("|")
     useEffect(() => {
-        if (circles.length) {
-            bias.current = centroid(circles)
+        if (!meet || !areas.length) {
+            setSuggested([])
+            return
+        }
+        const c = new AbortController()
+        suggestSpots(meet, areas, km, c.signal).then((list) => !c.signal.aborted && setSuggested(list))
+        return () => c.abort()
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [areaKey, meet?.lat, meet?.lon])
+    useEffect(() => {
+        if (areas.length) {
+            bias.current = meet ?? centroid(areas)
             return
         }
         let gone = false
@@ -673,7 +776,7 @@ function AddressPicker({
             gone = true
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [near, circles.map((c) => c.name).join("|")])
+    }, [near, areaKey, meet?.lat, meet?.lon])
 
     const search = (text: string) => {
         if (timer.current) clearTimeout(timer.current)
@@ -726,8 +829,9 @@ function AddressPicker({
     }
 
     // Phones keep the short prompt; the map's tags already say where.
-    const where = circles.length && window.innerWidth >= 560 ? ` near ${circles.map((c) => shortHood(c.name)).join(" or ")}` : ""
-    const showMap = !!place || circles.length > 0
+    const where = areas.length && window.innerWidth >= 560 ? ` near ${areas.map((a) => shortHood(a.name)).join(" or ")}` : ""
+    const showMap = !!place || areas.length > 0
+    const fromWhere = `${halo?.minutes ?? 15} minutes from ${areas.map((a) => shortHood(a.name)).join(" and ")}`
     return (
         <div className="xfs-addr">
             <div style={{ position: "relative" }}>
@@ -798,7 +902,18 @@ function AddressPicker({
                 ) : null}
             </div>
             {down ? <p className="xfs-addr-down">Place search isn’t answering right now. Type the full address and it will go through.</p> : null}
-            <div className={`xfs-map-wrap${showMap ? " on" : ""}`}>{showMap ? <MapView place={place} circles={circles} km={km} accent={accent} /> : null}</div>
+            {!place && suggested.length ? (
+                <div className="xfs-suggest" role="group" aria-label={`Cafes ${fromWhere}`}>
+                    <span>{fromWhere}:</span>
+                    {suggested.map((p) => (
+                        <button key={p.label} type="button" title={p.label} onClick={() => choose(p)}>
+                            <Icon name="pin" size={13} color={accent} />
+                            {p.line1}
+                        </button>
+                    ))}
+                </div>
+            ) : null}
+            <div className={`xfs-map-wrap${showMap ? " on" : ""}`}>{showMap ? <MapView place={place} areas={areas} km={km} accent={accent} /> : null}</div>
         </div>
     )
 }
@@ -1096,6 +1211,8 @@ export default function JointScheduler(props: JointSchedulerProps) {
     // /booktime/<name> pages book that person; /booktime books the endpoint in apiURL.
     const [endpoint, setEndpoint] = useState(apiURL)
     const apiBase = apiURL.replace(/\/[^/?]+(\?.*)?$/, "")
+    // The commute areas live beside the schedule: .../api/booktime/commute/<neighborhood>.
+    const commuteBase = apiBase.replace(/\/schedule$/, "")
     const [meta, setMeta] = useState({ title, byline: hosts, contact: contactEmail, organizer: "" })
     // Event setup from the API: lengths offered, in-person places, phone question, description line.
     const [event, setEvent] = useState<EventSetup>({
@@ -1117,6 +1234,7 @@ export default function JointScheduler(props: JointSchedulerProps) {
     // The guest's own spot as picked from the search list, with its coordinates for the halo check.
     const [spotPlace, setSpotPlace] = useState<Place | null>(null)
     const [halo, setHalo] = useState<Halo | null>(null)
+    const [shapes, setShapes] = useState<Record<string, MultiPolygon | null>>({})
     const [searchDown, setSearchDown] = useState(false)
     const [tz, setTz] = useState(DEFAULT_ZONE)
     const [h24, setH24] = useState(false)
@@ -1359,8 +1477,33 @@ export default function JointScheduler(props: JointSchedulerProps) {
     const dayAreas = [...new Set(times.map((s) => s.area ?? ""))]
     const dayArea = dayAreas.length === 1 ? dayAreas[0] : ""
     const dayIndex = dayKeys.indexOf(activeDay)
-    // Where Prat comes from and goes next around the picked time: the guest's spot must sit inside both.
-    const circles = circlesFor(pick, halo)
+    // Where Prat comes from and goes next around the picked time: the guest's spot must sit inside both
+    // areas. A neighborhood's commute area loads when a time near it is picked; until then it isn't drawn.
+    const pickHoods = hoodsFor(pick, halo)
+    const shapeKeys = pickHoods.filter((h) => h.shaped).map((h) => shapeKey(h.name, pick?.when, halo?.v))
+    useEffect(() => {
+        if (!pick?.when || !halo?.v) return
+        let gone = false
+        for (const h of pickHoods) {
+            if (!h.shaped) continue
+            loadShape(commuteBase, h.name, pick.when, halo.v).then((shape) => {
+                if (!gone) setShapes((m) => (shapeKey(h.name, pick.when, halo.v) in m ? m : { ...m, [shapeKey(h.name, pick.when, halo.v)]: shape }))
+            })
+        }
+        return () => {
+            gone = true
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [shapeKeys.join("~"), commuteBase])
+    const areasLoading = shapeKeys.some((k) => !(k in shapes))
+    const areas: Area[] = areasLoading
+        ? []
+        : pickHoods.map(({ name, lat, lon, shaped }) => {
+              const id = shapeKey(name, pick?.when, halo?.v)
+              const shape = shaped ? shapes[id] : null
+              return shape ? { name, lat, lon, shape, id } : { name, lat, lon }
+          })
+    const meet = meetFor(pick, halo, areas)
     // No listed places at this time: the guest names one, so the search box shows on its own.
     const searchOnly = event.location === "in_person" && !!event.allowCustomPlace && !dayPlaces.length
     // A new time can mean a new neighborhood: drop a listed place that isn't offered then.
@@ -1484,9 +1627,9 @@ export default function JointScheduler(props: JointSchedulerProps) {
             if (ownPlace) {
                 const listed = spotPlace && spotPlace.label === form.location ? spotPlace : null
                 if (form.location.trim().length < 4) errs.location = "Enter the address or place."
-                else if (circles.length && !listed && !searchDown) errs.location = "Pick the spot from the list."
-                else if (circles.length && listed && halo && !fitsHalo(listed, circles, halo.km))
-                    errs.location = `Pick somewhere within ${halo.minutes} minutes of ${circles.map((c) => shortHood(c.name)).join(" and ")}.`
+                else if (pickHoods.length && !listed && !searchDown) errs.location = "Pick the spot from the list."
+                else if (areas.length && listed && halo && !fitsHalo(listed, areas, halo.km))
+                    errs.location = `Pick somewhere within ${halo.minutes} minutes of ${areas.map((a) => shortHood(a.name)).join(" and ")}.`
             } else if (!dayPlaces.includes(form.location)) errs.location = "Pick a place."
         }
         if (event.phoneRequired && form.phone.replace(/\D/g, "").length < 7) errs.phone = "Enter a phone number."
@@ -1622,6 +1765,10 @@ export default function JointScheduler(props: JointSchedulerProps) {
 .xfs-root .maplibregl-ctrl-attrib{font-size:10px}
 .xfs-halo-tag{font:500 11px/1 ${SANS};color:${INK};padding:4px 8px;border-radius:999px;background:rgba(9,13,44,.58);border:1px solid rgba(214,224,255,.22);backdrop-filter:blur(6px);white-space:nowrap;pointer-events:none;animation:xfs-fade .7s ease-out both}
 .xfs-addr-list li.far{cursor:default;opacity:.42}
+.xfs-suggest{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:10px;animation:xfs-fade .3s ease-out}
+.xfs-suggest>span{font:400 13px ${SANS};color:${MUTE};margin-right:2px}
+.xfs-suggest button{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:6px 11px;border:1px solid ${LINE};border-radius:999px;background:rgba(238,242,255,.05);font:500 13px ${SANS};color:${INK};cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .15s,border-color .15s}
+.xfs-suggest button:hover,.xfs-suggest button:focus-visible{background:rgba(238,242,255,.1);border-color:${FIELD};outline:none}
 .xfs-addr-down{margin:8px 0 0;font:400 13px/1.45 ${SANS};color:${MUTE};animation:xfs-fade .3s ease-out}
 .xfs-addr-list li.far.act{background:transparent}
 .xfs-addr-list li>em{margin-left:auto;align-self:center;font:400 12px ${SANS};font-style:normal;color:${MUTE};white-space:nowrap}
@@ -2151,10 +2298,11 @@ export default function JointScheduler(props: JointSchedulerProps) {
                         {ownPlace ? (
                             <div style={{ marginTop: 10 }}>
                                 <AddressPicker
-                                    key={`${pick?.area ?? ""}|${circles.map((c) => c.name).join("|")}`}
+                                    key={`${pick?.area ?? ""}|${pickHoods.map((h) => h.name).join("|")}`}
                                     near={pick?.area}
                                     center={center}
-                                    circles={circles}
+                                    areas={areas}
+                                    meet={meet}
                                     halo={halo}
                                     initial={spotPlace}
                                     onSearchDown={setSearchDown}
