@@ -23,7 +23,7 @@ To add a company, add an `<li>` in `investments/index.html` and its name to the 
 - `assets/og.jpg` — 1200×630 link preview.
 - `CNAME` — lazarusvp.com.
 
-The pages' Contact links go to mallickprat@gmail.com for now. Mail to @lazarusvp.com addresses (contact@, admin@, prat@) is set up to forward through Forward Email (MX/TXT records at GoDaddy), but Forward Email's free plan blocks the domain until it is 90 days old (registered Dec 8, 2026, so March 8, 2027). Once forwarding works, on a paid plan or after that date, switch the links back to contact@lazarusvp.com.
+Contact mail to contact@lazarusvp.com (and admin@, prat@) is forwarded to Prat's Gmail by ImprovMX (free plan; MX records at GoDaddy point to mx1/mx2.improvmx.com).
 
 ## /booktime
 
